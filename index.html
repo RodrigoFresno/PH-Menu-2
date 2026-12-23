@@ -1,0 +1,3304 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Post Human">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<title>Post Human Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
+<style>
+@font-face { font-family:'Anton'; font-weight:400; font-display:swap; src:url(assets/anton.woff2) format('woff2'); }
+@font-face { font-family:'EB Garamond'; font-weight:500; font-display:swap; src:url(assets/garamond500.woff2) format('woff2'); }
+@font-face { font-family:'Oswald'; font-weight:600; font-display:swap; src:url(assets/oswald600.woff2) format('woff2'); }
+@font-face { font-family:'Press Start 2P'; font-weight:400; font-display:swap; src:url(assets/pressstart2p.woff2) format('woff2'); }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:#000; overflow:hidden; }
+  body { user-select:none; -webkit-user-select:none; touch-action:manipulation;
+         font-family:'Michroma',sans-serif; }
+  .route { position:fixed; inset:0; background:#000; z-index:3; }
+  .route::before { content:''; position:absolute; inset:-120px;
+    background:#000; z-index:-1; pointer-events:none; }
+  .route:not(.on) { display:none !important; }
+
+  /* console (cena recriada aprovada, botão mapeado no desenhado) */
+  #hub-home { position:fixed; inset:0; overflow:hidden; background:#0a0603;
+    z-index:1; }
+  #hub-home.off { display:none !important; visibility:hidden; }
+  #hub-console-img { position:absolute; left:0; top:0; display:block; pointer-events:none; }
+  #hub-power-btn { position:absolute; border:0; background:transparent; cursor:pointer;
+    padding:0; -webkit-tap-highlight-color:transparent; }
+  #hub-power-face { position:absolute; left:50%; top:50%; border-radius:50%;
+    transform:translate(-50%,-50%) rotate(-10deg);
+    transition:transform .12s ease, background .12s ease, box-shadow .12s ease;
+    pointer-events:none; }
+  #hub-power-btn.pressed #hub-power-face {
+    transform:translate(-50%,-46%) rotate(-10deg) scale(.97);
+    background:radial-gradient(ellipse at 42% 30%, rgba(255,255,255,.10),
+      rgba(0,0,0,.05) 52%, rgba(0,0,0,.20) 88%, rgba(0,0,0,.30) 100%);
+    box-shadow:inset 0 4px 7px rgba(0,0,0,.45), inset 0 -3px 5px rgba(255,255,255,.30); }
+  #hub-led { position:absolute; border-radius:45%; transform:translate(-50%,-50%);
+    background:transparent; pointer-events:none;
+    transition:background .18s ease, box-shadow .25s ease; }
+  #hub-home.on #hub-led {
+    background:radial-gradient(ellipse at 50% 42%, #d8ffe2, #39ff6a 55%, #12b845 100%);
+    box-shadow:0 0 6px 2px rgba(57,255,106,.9), 0 0 18px 7px rgba(57,255,106,.42),
+               0 0 46px 18px rgba(57,255,106,.18); }
+
+  /* seleção: preto puro, símbolos translúcidos com fade em volta
+     (imagem aprovada), 4 quadrantes grandes invisíveis por cima */
+  #hub-select { position:fixed; inset:0; background:#000; display:none;
+    z-index:2; transform:translateZ(0); }
+  #hub-select::before { content:''; position:absolute; inset:-120px;
+    background:#000; z-index:-1; pointer-events:none; }
+  #hub-select.on { display:block; }
+  #hub-select-img { position:absolute; display:block; pointer-events:none;
+    opacity:0; transition:opacity .95s ease; }
+  #hub-select.on #hub-select-img { opacity:1; }
+  .hub-quad { position:absolute; border:0; background:transparent; cursor:pointer;
+    padding:0; -webkit-tap-highlight-color:transparent; }
+  .hub-quad:active { background:radial-gradient(ellipse at 50% 50%,
+    rgba(255,255,255,.07), transparent 65%); }
+
+  /* preto puro dos fades entre telas */
+  #hub-black { position:fixed; inset:-120px; background:#000; opacity:0;
+    pointer-events:none; z-index:50; transition:opacity .45s ease;
+    transform:translateZ(0); }
+  #hub-black.on { opacity:1; }
+
+  /* arrastar da borda esquerda volta (sem botão visível) */
+  #hub-edge { position:fixed; left:0; top:0; bottom:0; width:44px; z-index:60;
+    touch-action:none; display:none; }
+  #hub-edge.on { display:block; }
+
+  /* gate de reserva das rotas: texto só aparece se o play for barrado */
+  .route-bad #bad-gate span, .route-sig #sig-gate span,
+  .route-lua #lua-gate span { visibility:hidden; }
+  .route-bad #bad-gate.show span, .route-sig #sig-gate.show span,
+  .route-lua #lua-gate.show span { visibility:visible; }
+  .route-dvd #dvd-tap-hint { opacity:0; }
+  .route-dvd #dvd-tap-hint.show { opacity:1; }
+  .route-dvd #dvd-tap-hint.gone { opacity:0; }
+
+  /* intro em vídeo da rota lua, por cima do menu da lua */
+  .route-lua #lua-introVideo { position:absolute; inset:0; width:100%; height:100%;
+    object-fit:contain; background:#000; z-index:9; opacity:1;
+    transition:opacity 1.15s ease-in-out; pointer-events:none; }
+  .route-lua #lua-gate { position:absolute; inset:0; background:#000; z-index:10;
+    display:flex; align-items:center; justify-content:center;
+    transition:opacity .45s ease; }
+  .route-lua #lua-gate span { color:#cfeef2; font-family:'Michroma',sans-serif;
+    font-size:3.4cqw; letter-spacing:.42em; text-indent:.42em; white-space:nowrap;
+    animation:lua-gatePulse 1.7s ease-in-out infinite; }
+  @keyframes lua-gatePulse { 0%,100% { opacity:.38; } 50% { opacity:1; } }
+  .route-lua #lua-gate.gone { opacity:0; pointer-events:none; }
+
+/* rota bad */
+
+.route-bad * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+.route-bad, .route-bad { height:100%; background:#000; overflow:hidden; }
+.route-bad { font-family:'Anton', sans-serif;
+    user-select:none; -webkit-user-select:none;
+    touch-action:none;
+    display:flex; align-items:center; justify-content:center; }
+.route-bad #bad-stage { position:relative;
+    width:min(100vw, 62dvh);
+    height:100dvh;
+    background:#000;
+    overflow:hidden;
+    container-type:inline-size;
+    cursor:pointer; }
+.route-bad #bad-world { position:absolute; inset:0; }
+.route-bad #bad-world.shaking { animation:bad-worldShake .45s ease; }
+@keyframes bad-worldShake {
+    0%,100% { transform:translate(0,0); }
+    15% { transform:translate(-7px,3px); }
+    35% { transform:translate(6px,-4px); }
+    55% { transform:translate(-5px,-2px); }
+    75% { transform:translate(4px,3px); }
+  }
+.route-bad #bad-blackout { position:absolute; inset:0; background:#000; opacity:0;
+    pointer-events:none; z-index:8; }
+.route-bad #bad-frost { position:absolute; inset:0; opacity:0; pointer-events:none; z-index:6;
+    background:rgba(0,0,0,.38);
+    -webkit-backdrop-filter:blur(14px) brightness(.55);
+    backdrop-filter:blur(14px) brightness(.55); }
+.route-bad #bad-flash { position:absolute; inset:0; background:#fff; opacity:0;
+    pointer-events:none; z-index:7; mix-blend-mode:difference; }
+.route-bad #bad-eye { position:absolute;
+    left:50%; top:42%;
+    width:124%;
+    aspect-ratio:1920/1460;
+    transform:translate(-50%,-50%);
+    display:block;
+    background:#000;
+    border:none; outline:none; box-shadow:none; }
+.route-bad #bad-edgeFade { position:absolute;
+    inset:0;
+    background:radial-gradient(ellipse 78% 46% at 50% 42%,
+      transparent 55%, rgba(0,0,0,.55) 78%, #000 100%);
+    pointer-events:none; }
+.route-bad #bad-logo { position:absolute;
+    left:50%; top:43.5%;
+    transform:translate(-50%,-50%) scaleX(.72) scaleY(1.42);
+    color:#e30613;
+    font-size:19cqw;
+    line-height:1;
+    letter-spacing:.01em;
+    white-space:nowrap;
+    text-shadow:-.07em .055em 0 #000;
+    pointer-events:none; }
+.route-bad #bad-logo .tm { font-size:.15em;
+    letter-spacing:.05em;
+    position:relative;
+    top:-4.6em;
+    margin:0 .15em 0 .3em; }
+.route-bad #bad-pressAny { position:absolute;
+    left:50%; top:74%;
+    transform:translate(-50%,-50%);
+    width:52%;
+    height:auto;
+    display:block;
+    filter:drop-shadow(0 0 10px rgba(0,0,0,.85)) drop-shadow(0 2px 6px rgba(0,0,0,.9));
+    animation:bad-blinkAny 1.1s steps(1,end) infinite;
+    pointer-events:none; }
+@keyframes bad-blinkAny {
+    0%, 58% { opacity:1; }
+    59%, 100% { opacity:0; }
+  }
+.route-bad #bad-stage:not(.title) #bad-pressAny { display:none; }
+.route-bad #bad-menu { position:absolute;
+    left:0; right:0; top:62.5%; height:14%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity .18s ease, visibility 0s linear .18s; }
+.route-bad #bad-stage.menu-on #bad-menu { opacity:1; visibility:visible;
+    transition:opacity .18s ease; }
+.route-bad .opt { color:#f5f1e8;
+    font-family:'EB Garamond', 'Times New Roman', serif;
+    font-weight:500;
+    font-size:6.1cqw;
+    line-height:1.15;
+    letter-spacing:.045em;
+    white-space:nowrap;
+    transform:scaleX(.88) scaleY(1.14);
+    text-shadow:0 0 12px rgba(0,0,0,.9), 2px 2px 0 rgba(0,0,0,.7);
+    padding:.55cqw 4cqw;
+    transition:color .12s ease; }
+.route-bad .opt.sel { color:#e30613;
+    text-shadow:0 0 14px rgba(0,0,0,.95), 2px 2px 0 #000; }
+.route-bad #bad-noSave { position:absolute;
+    left:50%; top:69.5%;
+    transform:translate(-50%,-50%) scaleX(.88) scaleY(1.14);
+    color:#f5f1e8;
+    font-family:'EB Garamond', 'Times New Roman', serif;
+    font-weight:500;
+    font-size:6.1cqw;
+    letter-spacing:.045em;
+    white-space:nowrap;
+    text-shadow:0 0 12px rgba(0,0,0,.9), 2px 2px 0 rgba(0,0,0,.7);
+    pointer-events:none;
+    opacity:0; visibility:hidden;
+    transition:opacity .15s ease, visibility 0s linear .15s; }
+.route-bad #bad-noSave.shaking { animation:bad-noSaveShake .38s; }
+@keyframes bad-noSaveShake {
+    20% { transform:translate(calc(-50% - 6px),-50%) scaleX(.88) scaleY(1.14); }
+    45% { transform:translate(calc(-50% + 6px),-50%) scaleX(.88) scaleY(1.14); }
+    70% { transform:translate(calc(-50% - 4px),-50%) scaleX(.88) scaleY(1.14); }
+  }
+.route-bad #bad-stage.nosave #bad-noSave { opacity:1; visibility:visible;
+    transition:opacity .15s ease; }
+.route-bad #bad-introVideo { position:absolute; inset:0;
+    width:100%; height:100%;
+    object-fit:contain;
+    background:#000;
+    z-index:5;
+    opacity:1;
+    transition:opacity 1.6s ease-in-out;
+    pointer-events:none; }
+.route-bad #bad-gate { position:absolute; inset:0;
+    background:#000;
+    z-index:9;
+    display:flex; align-items:center; justify-content:center;
+    transition:opacity .45s ease; }
+.route-bad #bad-gate span { color:#f5f1e8;
+    font-family:'EB Garamond', 'Times New Roman', serif;
+    font-weight:500;
+    font-size:5.4cqw;
+    letter-spacing:.3em;
+    text-indent:.3em;
+    white-space:nowrap;
+    animation:bad-gatePulse 1.7s ease-in-out infinite; }
+@keyframes bad-gatePulse {
+    0%, 100% { opacity:.38; }
+    50% { opacity:1; }
+  }
+.route-bad #bad-gate.gone { opacity:0; pointer-events:none; }
+.route-bad #bad-stage.title-hold #bad-pressAny { animation:none; opacity:1; }
+/* rota sig */
+
+.route-sig * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+.route-sig, .route-sig { height:100%; background:#000; overflow:hidden; }
+.route-sig { font-family:'Oswald', sans-serif;
+    user-select:none; -webkit-user-select:none;
+    touch-action:none;
+    display:flex; align-items:center; justify-content:center; }
+.route-sig #sig-stage { position:relative;
+    width:min(100vw, 62dvh);
+    height:100dvh;
+    background:#000;
+    overflow:hidden;
+    container-type:inline-size;
+    cursor:pointer; }
+.route-sig #sig-world { position:absolute; inset:0; }
+.route-sig #sig-world.shaking { animation:sig-worldShake .45s ease; }
+@keyframes sig-worldShake {
+    0%,100% { transform:translate(0,0); }
+    15% { transform:translate(-7px,3px); }
+    35% { transform:translate(6px,-4px); }
+    55% { transform:translate(-5px,-2px); }
+    75% { transform:translate(4px,3px); }
+  }
+.route-sig #sig-blackout { position:absolute; inset:0; background:#000; opacity:0;
+    pointer-events:none; z-index:8; }
+.route-sig #sig-frost { position:absolute; inset:0; opacity:0; pointer-events:none; z-index:6;
+    background:rgba(0,0,0,.38);
+    -webkit-backdrop-filter:blur(14px) brightness(.55);
+    backdrop-filter:blur(14px) brightness(.55); }
+.route-sig #sig-flash { position:absolute; inset:0; background:#fff; opacity:0;
+    pointer-events:none; z-index:7; mix-blend-mode:difference; }
+.route-sig #sig-eye { position:absolute;
+    left:50%; top:49%;
+    width:128%;
+    aspect-ratio:1920/1602;
+    transform:translate(-50%,-50%);
+    display:block; }
+.route-sig #sig-logo { position:absolute;
+    left:50%; top:46.5%;
+    width:72%;
+    transform:translate(-50%,-50%);
+    pointer-events:none; }
+.route-sig #sig-copyright { position:absolute;
+    left:50%; top:78%;
+    width:88%;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    opacity:.92; }
+.route-sig #sig-pressAny { position:absolute;
+    left:50%; top:68.5%;
+    transform:translate(-50%,-50%);
+    color:#fff;
+    font-weight:600;
+    font-size:6.4cqw;
+    letter-spacing:.05em;
+    white-space:nowrap;
+    text-shadow:0 0 14px rgba(0,0,0,.85), 0 2px 6px rgba(0,0,0,.9);
+    animation:sig-blinkAny 1.1s steps(1,end) infinite;
+    pointer-events:none; }
+@keyframes sig-blinkAny {
+    0%, 58% { opacity:1; }
+    59%, 100% { opacity:0; }
+  }
+.route-sig #sig-stage:not(.title) #sig-pressAny { display:none; }
+.route-sig #sig-menu { position:absolute;
+    left:0; right:0; top:61%; height:12.5%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity .18s ease, visibility 0s linear .18s; }
+.route-sig #sig-stage.menu-on #sig-menu { opacity:1; visibility:visible;
+    transition:opacity .18s ease; }
+.route-sig .opt { color:rgba(255,255,255,.52);
+    font-family:'Press Start 2P', monospace;
+    font-size:3.65cqw;
+    line-height:1.25;
+    white-space:nowrap;
+    text-shadow:0 0 12px rgba(0,0,0,.9), 2px 2px 0 rgba(0,0,0,.65);
+    padding:1.55cqw 4cqw;
+    transition:color .18s ease, text-shadow .18s ease; }
+.route-sig .opt.sel { color:#ff7080;
+    text-shadow:0 0 10px rgba(255,70,90,.85), 0 0 22px rgba(255,40,70,.45),
+                2px 2px 0 rgba(0,0,0,.65); }
+.route-sig #sig-noSave { position:absolute;
+    left:50%; top:67.5%;
+    transform:translate(-50%,-50%);
+    color:#fff;
+    font-family:'Press Start 2P', monospace;
+    font-size:3.65cqw;
+    white-space:nowrap;
+    text-shadow:0 0 12px rgba(0,0,0,.9), 2px 2px 0 rgba(0,0,0,.65);
+    pointer-events:none;
+    opacity:0; visibility:hidden;
+    transition:opacity .15s ease, visibility 0s linear .15s; }
+.route-sig #sig-noSave.shaking { animation:sig-noSaveShake .38s; }
+@keyframes sig-noSaveShake {
+    20% { transform:translate(calc(-50% - 6px),-50%); }
+    45% { transform:translate(calc(-50% + 6px),-50%); }
+    70% { transform:translate(calc(-50% - 4px),-50%); }
+  }
+.route-sig #sig-stage.nosave #sig-noSave { opacity:1; visibility:visible;
+    transition:opacity .15s ease; }
+.route-sig #sig-introVideo { position:absolute; inset:0;
+    width:100%; height:100%;
+    object-fit:contain;
+    background:#000;
+    z-index:5;
+    opacity:1;
+    transition:opacity 1.15s ease-in-out;
+    pointer-events:none; }
+.route-sig #sig-gate { position:absolute; inset:0;
+    background:#000;
+    z-index:9;
+    display:flex; align-items:center; justify-content:center;
+    transition:opacity .45s ease; }
+.route-sig #sig-gate span { color:#fff;
+    font-weight:600;
+    font-size:5.4cqw;
+    letter-spacing:.3em;
+    text-indent:.3em;
+    white-space:nowrap;
+    animation:sig-gatePulse 1.7s ease-in-out infinite; }
+@keyframes sig-gatePulse {
+    0%, 100% { opacity:.38; }
+    50% { opacity:1; }
+  }
+.route-sig #sig-gate.gone { opacity:0; pointer-events:none; }
+.route-sig #sig-stage.title-hold #sig-pressAny { animation:none; opacity:1; }
+/* rota lua */
+.route-lua * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+.route-lua, .route-lua { height:100%; background:#000; overflow:hidden; }
+.route-lua { display:flex; align-items:center; justify-content:center; font-family:'Michroma',sans-serif; }
+.route-lua #lua-stage { position:relative; width:min(100vw, 75dvh); height:min(100dvh, 133.33vw);
+    background:#000; overflow:hidden; cursor:pointer; user-select:none; -webkit-user-select:none;
+    touch-action:manipulation; container-type:size; }
+.route-lua #lua-world { position:absolute; inset:0; }
+.route-lua #lua-blackout { position:absolute; inset:0; background:#000; opacity:0;
+    pointer-events:none; z-index:6; }
+.route-lua #lua-sky { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.route-lua #lua-world::after { content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+    background:linear-gradient(180deg, rgba(3,16,26,.38), rgba(3,16,26,0) 30%, rgba(3,16,26,0) 62%, rgba(2,12,20,.45)); }
+.route-lua .clouds { position:absolute; left:0; display:flex; pointer-events:none; will-change:transform;
+            animation:lua-drift linear infinite; }
+.route-lua .clouds img { width:50%; flex:none; display:block; }
+@keyframes lua-drift { from{transform:translate3d(-50%,0,0)} to{transform:translate3d(0,0,0)} }
+.route-lua .c-far { top:1.5%;  width:200%; opacity:.5;  animation-duration:150s; animation-delay:-60s; }
+.route-lua .c-mid { top:38%;   width:220%; opacity:1;   animation-duration:95s;  animation-delay:-30s; }
+.route-lua .c-low { top:70%;   width:210%; opacity:.9;  animation-duration:75s;  animation-delay:-45s; }
+.route-lua .c-front { top:87.5%; width:200%; opacity:.95; animation-duration:58s;  animation-delay:-15s; }
+.route-lua #lua-logo { position:absolute; left:9.4%; top:23.2%; width:80.1%; height:auto; pointer-events:none; z-index:2; }
+.route-lua #lua-menu-zone { position:absolute; left:0; right:0; top:56.9%; height:10.65%; z-index:4; }
+.route-lua #lua-press-start, .route-lua .menu-list { position:absolute; left:0; right:0; display:flex; flex-direction:column; align-items:center; }
+.route-lua #lua-press-start { top:45.3%; height:33.4%; justify-content:center; }
+.route-lua #lua-press-start.gone { display:none; }
+.route-lua .menu-list { top:0; height:100%; justify-content:flex-start; display:none; }
+.route-lua .menu-list.on { display:flex; animation:lua-menuIn .25s ease; }
+@keyframes lua-menuIn { from{opacity:0} to{opacity:1} }
+.route-lua .item { position:relative; background:none; border:0; cursor:pointer; font-family:'Michroma',sans-serif;
+    color:#92e8f3; font-size:3.9cqw; letter-spacing:.02em;
+    height:33.333%; padding:0 14px; display:flex; align-items:center;
+    text-shadow:0 0 6px rgba(90,205,220,.45), 0 2px 4px rgba(0,0,0,.6);
+    transition:color .1s ease, text-shadow .1s ease;
+    white-space:nowrap; }
+.route-lua #lua-press-start .item { height:100%; color:#cfeef2; transform:translateX(5cqw); }
+.route-lua .item.sel { color:#fff; text-shadow:0 0 9px rgba(210,250,255,.85), 0 2px 4px rgba(0,0,0,.6); }
+.route-lua .item.shake { animation:lua-shake .38s; }
+@keyframes lua-shake { 20%{transform:translateX(-6px)} 45%{transform:translateX(6px)} 70%{transform:translateX(-4px)} }
+.route-lua #lua-hand { position:absolute; left:0; top:0; width:8.3%; pointer-events:none; z-index:5; opacity:0;
+    transition:opacity .15s ease; will-change:transform; }
+.route-lua #lua-hand.on { opacity:1; }
+.route-lua #lua-hand img { width:100%; display:block; }
+.route-lua #lua-copyright { position:absolute; left:0; right:0; bottom:7.4%; z-index:3; text-align:center; color:rgba(205,238,243,.78);
+    font-family:Arial,sans-serif; font-size:1.55cqw; letter-spacing:.1em; line-height:1.95;
+    text-shadow:0 1px 5px rgba(0,0,0,.85); transition:opacity .3s ease; pointer-events:none; padding:0 3%; }
+.route-lua #lua-copyright.gone { opacity:0; }
+@keyframes lua-diamondIn { from{opacity:0; transform:scale(.9)} to{opacity:1; transform:scale(1)} }
+@keyframes lua-fadeIn { from{opacity:0} to{opacity:1} }
+.route-lua #lua-stage:not(.powered) .clouds { animation-play-state:paused; }
+@media (prefers-reduced-motion: reduce) {
+.route-lua .clouds { animation:none; }
+}
+@media (max-aspect-ratio: 3/4) {
+.route-lua #lua-stage { width:100vw; height:100dvh; }
+}
+/* rota dvd */
+.route-dvd * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+.route-dvd, .route-dvd { height:100%; background:#000; overflow:hidden; }
+.route-dvd { display:grid; place-items:center;
+    font-family:'Michroma',sans-serif;
+    user-select:none; -webkit-user-select:none;
+    touch-action:manipulation; }
+.route-dvd #dvd-intro-video { position:fixed; inset:0; width:100%; height:100%;
+    object-fit:contain; background:#000; display:block;
+    opacity:0; pointer-events:none; z-index:20;
+    transition:opacity .18s linear; }
+.route-dvd #dvd-intro-video.on { opacity:1; }
+.route-dvd #dvd-intro-video.fading { opacity:0; transition-duration:.4s; transition-timing-function:ease-out; }
+.route-dvd #dvd-tap-hint { position:fixed; left:0; right:0; z-index:30; text-align:center;
+    bottom:max(28px, calc(env(safe-area-inset-bottom, 0px) + var(--bottom-padding, 0px) + 18px));
+    color:rgba(207,238,242,.5);
+    font-size:clamp(10px, 2.1vw, 13px); letter-spacing:.42em; text-indent:.42em;
+    pointer-events:none; transition:opacity .3s ease; }
+.route-dvd #dvd-tap-hint.gone { opacity:0; }
+.route-dvd #dvd-stage { position:relative; z-index:1;
+    width:min(100vw, 75dvh); height:min(100dvh, 133.33vw);
+    background:#000; overflow:hidden; cursor:pointer;
+    container-type:size;
+    opacity:0; transition:opacity .95s ease-in-out; }
+.route-dvd #dvd-stage.live { opacity:1; }
+@media (max-aspect-ratio: 3/4) {
+.route-dvd #dvd-stage { width:100vw; height:100dvh; }
+}
+.route-dvd #dvd-world { position:absolute; inset:0; }
+.route-dvd #dvd-sky { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+.route-dvd #dvd-world::after { content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+    background:linear-gradient(180deg, rgba(3,16,26,.38), rgba(3,16,26,0) 30%, rgba(3,16,26,0) 62%, rgba(2,12,20,.45)); }
+.route-dvd .clouds { position:absolute; left:0; display:flex; pointer-events:none;
+            animation:dvd-drift linear infinite; animation-play-state:paused; }
+.route-dvd #dvd-stage.live .clouds { animation-play-state:running; }
+.route-dvd .clouds img { width:50%; flex:none; display:block; }
+@keyframes dvd-drift { from{transform:translate3d(-50%,0,0)} to{transform:translate3d(0,0,0)} }
+.route-dvd .c-far { top:1.5%;  width:200%; opacity:.5;  animation-duration:150s; animation-delay:-60s; }
+.route-dvd .c-mid { top:38%;   width:220%; opacity:1;   animation-duration:95s;  animation-delay:-30s; }
+.route-dvd .c-low { top:70%;   width:210%; opacity:.9;  animation-duration:75s;  animation-delay:-45s; }
+.route-dvd .c-front { top:87.5%; width:200%; opacity:.95; animation-duration:58s;  animation-delay:-15s; }
+@media (prefers-reduced-motion: reduce) {
+.route-dvd .clouds { animation:none; }
+}
+.route-dvd #dvd-logo { position:absolute; left:9.4%; top:23.2%; width:80.1%; height:auto; pointer-events:none; z-index:2; }
+.route-dvd #dvd-menu-zone { position:absolute; left:0; right:0; top:57.6%; height:9.4%; z-index:4; }
+.route-dvd #dvd-press-start, .route-dvd .menu-list { position:absolute; left:0; right:0; display:flex; flex-direction:column; align-items:center; }
+.route-dvd #dvd-press-start { top:42%; height:36%; justify-content:center; }
+.route-dvd #dvd-press-start.gone { display:none; }
+.route-dvd .menu-list { top:0; height:100%; justify-content:flex-start; display:none; }
+.route-dvd .menu-list.on { display:flex; animation:dvd-menuIn .25s ease; }
+@keyframes dvd-menuIn { from{opacity:0} to{opacity:1} }
+.route-dvd .item { position:relative; background:none; border:0; cursor:pointer; font-family:'Michroma',sans-serif;
+    color:#92e8f3; font-size:3.3cqw; letter-spacing:.02em;
+    height:33.333%; padding:0 12px; display:flex; align-items:center;
+    text-shadow:0 0 6px rgba(90,205,220,.45), 0 2px 4px rgba(0,0,0,.6);
+    transition:color .1s ease, text-shadow .1s ease;
+    white-space:nowrap; }
+.route-dvd #dvd-press-start .item { height:100%; color:#cfeef2; transform:translateX(4.2cqw);
+    animation:dvd-psBlink 1.15s steps(1,end) infinite; }
+@keyframes dvd-psBlink { 0%,62%{opacity:1} 63%,100%{opacity:.12} }
+.route-dvd .item.sel { color:#fff; text-shadow:0 0 9px rgba(210,250,255,.85), 0 2px 4px rgba(0,0,0,.6); }
+.route-dvd .item.shake { animation:dvd-shake .38s; }
+@keyframes dvd-shake { 20%{transform:translateX(-6px)} 45%{transform:translateX(6px)} 70%{transform:translateX(-4px)} }
+.route-dvd #dvd-hand { position:absolute; left:0; top:0; width:7%; pointer-events:none; z-index:5; opacity:0;
+    transition:opacity .15s ease; will-change:transform; }
+.route-dvd #dvd-hand.on { opacity:1; }
+.route-dvd #dvd-hand img { width:100%; display:block; }
+.route-dvd #dvd-copyright { position:absolute; left:0; right:0; bottom:7.4%; z-index:3; text-align:center; color:rgba(205,238,243,.78);
+    font-family:Arial,sans-serif; font-size:1.55cqw; letter-spacing:.1em; line-height:1.95;
+    text-shadow:0 1px 5px rgba(0,0,0,.85); transition:opacity .3s ease; pointer-events:none; padding:0 3%; }
+.route-dvd #dvd-copyright.gone { opacity:0; }
+.route-dvd #dvd-blackout { position:absolute; inset:0; background:#000; opacity:0;
+    pointer-events:none; z-index:6; }
+</style>
+</head>
+<body>
+
+<div id="hub-home">
+  <img id="hub-console-img" src="assets/console-nexgen.webp" alt="Console cinza NeXGen inteiro numa mesinha de madeira escura em quarto escuro, símbolo Post Human pequeno na tampa, só o cabo plugado na porta 1 caindo pela borda da mesa" fetchpriority="high">
+  <span id="hub-led"></span>
+  <button id="hub-power-btn" aria-label="Ligar o console"><span id="hub-power-face"></span></button>
+</div>
+
+<div id="hub-select">
+  <img id="hub-select-img" src="assets/hub-select.webp" alt="">
+  <button class="hub-quad" id="hub-quad-bad" aria-label="Menu da Badilla — Post Human 2"></button>
+  <button class="hub-quad" id="hub-quad-sig" aria-label="Menu do olho — Post Human NeXGen"></button>
+  <button class="hub-quad" id="hub-quad-lua" aria-label="Menu da lua — Post Human NeXGen PS1"></button>
+  <button class="hub-quad" id="hub-quad-dvd" aria-label="Menu original — intro do DVD"></button>
+</div>
+
+<section class="route route-bad" id="hub-bad">
+<div id="bad-stage" class="gate">
+  <div id="bad-world">
+    <!-- alta resolução sem pesar: HEVC 1920px (decode por hardware no
+         iPhone) primeiro; H.264 1568px de reserva pra quem não lê HEVC.
+         Versão com fade assado: bordas caem pra preto puro e o olho
+         derrete no fundo preto, sem retângulo visível -->
+    <video id="bad-eye" poster="assets/eye2-poster.webp" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback>
+      <source src="assets/eye2-loop-fade-hevc.mp4" type="video/mp4; codecs=hvc1">
+      <source src="assets/eye2-loop-fade-h264.mp4" type="video/mp4">
+    </video>
+    <div id="bad-edgeFade"></div>
+    <div id="bad-logo" aria-label="POST HUMAN 2">POST HUMAN<span class="tm">TM</span>2</div>
+    <img id="bad-pressAny" src="assets/press-any-button.png" alt="Press Any Button" draggable="false">
+    <div id="bad-menu"></div>
+    <div id="bad-noSave">NO SAVE DATA</div>
+  </div>
+  <!-- intro do PH que ele fez (Dreamseeker -> logo PostHuman estilo
+       PlayStation -> aviso vermelho) por cima do olho; sai do DOM
+       depois do crossfade pra não pesar a composição do loop do olho -->
+  <video id="bad-introVideo" src="assets/intro-badilla.mp4" preload="none" playsinline disablepictureinpicture disableremoteplayback></video>
+  <div id="bad-gate"><span>TOQUE PARA INICIAR</span></div>
+  <!-- overlays do final (frost/flash/blackout) são montados pelo JS
+       só durante o efeito; fora dele não existem no DOM -->
+</div>
+</section>
+<section class="route route-sig" id="hub-sig">
+<div id="sig-stage" class="gate">
+  <div id="sig-world">
+    <!-- alta resolução sem pesar: HEVC 1920px (decode por hardware no
+         iPhone) primeiro; H.264 1568px de reserva pra quem não lê HEVC -->
+    <video id="sig-eye" poster="assets/eye-poster-hd.webp" muted loop playsinline preload="none" disablepictureinpicture disableremoteplayback>
+      <source src="assets/eye-loop-hd-hevc.mp4" type="video/mp4; codecs=hvc1">
+      <source src="assets/eye-loop-hd-h264.mp4" type="video/mp4">
+    </video>
+    <img id="sig-logo" src="assets/logo-eye.webp" alt="POST HUMAN NEXGEN" draggable="false">
+    <div id="sig-pressAny">PRESS ANY BUTON</div>
+    <div id="sig-menu"></div>
+    <div id="sig-noSave">NO SAVE DATA</div>
+    <img id="sig-copyright" src="assets/copyright-eye.webp" alt="" draggable="false">
+  </div>
+  <!-- intro do PH que ele fez (Dreamseeker -> logo PostHuman estilo
+       PlayStation -> aviso vermelho) por cima do olho; sai do DOM
+       depois do crossfade pra não pesar a composição do loop do olho -->
+  <video id="sig-introVideo" preload="none" playsinline disablepictureinpicture disableremoteplayback>
+    <source src="assets/intro-ph-hevc.mp4" type="video/mp4; codecs=hvc1">
+    <source src="assets/intro-ph-h264.mp4" type="video/mp4">
+  </video>
+  <div id="sig-gate"><span>TOQUE PARA INICIAR</span></div>
+  <!-- overlays do final (frost/flash/blackout) são montados pelo JS
+       só durante o efeito; fora dele não existem no DOM -->
+</div>
+</section>
+<section class="route route-lua" id="hub-lua">
+<div id="lua-stage">
+  <div id="lua-world">
+    <img id="lua-sky" src="assets/sky-bg.jpg" alt="" fetchpriority="high">
+    <div class="clouds c-far"><img src="assets/cloud-far.webp" alt=""><img src="assets/cloud-far.webp" alt=""></div>
+    <div class="clouds c-mid"><img src="assets/cloud-mid.webp" alt=""><img src="assets/cloud-mid.webp" alt=""></div>
+    <div class="clouds c-low"><img src="assets/cloud-low.webp" alt=""><img src="assets/cloud-low.webp" alt=""></div>
+    <div class="clouds c-front"><img src="assets/cloud-front.webp" alt=""><img src="assets/cloud-front.webp" alt=""></div>
+    <img id="lua-logo" src="assets/logo.webp" alt="Post Human NeXGen" fetchpriority="high">
+    <div id="lua-menu-zone">
+      <div id="lua-hand"><img src="assets/hand.webp" alt=""></div>
+      <div id="lua-press-start"><button class="item" id="lua-ps-btn">PRESS START</button></div>
+      <nav class="menu-list" id="lua-main-menu"></nav>
+      <nav class="menu-list" id="lua-diff-menu"></nav>
+      <nav class="menu-list" id="lua-opt-menu"></nav>
+    </div>
+    <div id="lua-copyright">© 2024&nbsp; BRING ME THE HORIZON. ALL RIGHTS RESERVED.<br>ABOUT ME FLAMES THE PENTAGRAM, WITHIN ME FLAMES THE SIX RAYED STAR.</div>
+  </div>
+  <div id="lua-blackout"></div>
+  <video id="lua-introVideo" preload="none" playsinline disablepictureinpicture disableremoteplayback>
+    <source src="assets/intro-ph-hevc.mp4" type="video/mp4; codecs=hvc1">
+    <source src="assets/intro-ph-h264.mp4" type="video/mp4">
+  </video>
+  <div id="lua-gate"><span>TOQUE PARA INICIAR</span></div>
+</div>
+</section>
+<section class="route route-dvd" id="hub-dvd">
+<video id="dvd-intro-video" src="assets/intro-dvd-4k.mp4" playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
+<div id="dvd-tap-hint">TOQUE PARA INICIAR</div>
+</section>
+
+<div id="hub-black"></div>
+<div id="hub-edge" aria-hidden="true"></div>
+
+<script>
+
+(function () {
+  'use strict';
+  var stage = document.getElementById('bad-stage');
+  var world = document.getElementById('bad-world');
+  var menuEl = document.getElementById('bad-menu');
+  var noSaveEl = document.getElementById('bad-noSave');
+  var eyeVideo = document.getElementById('bad-eye');
+  var introVideo = document.getElementById('bad-introVideo');
+  var gateEl = document.getElementById('bad-gate');
+
+  /* o olho só começa a rodar no crossfade da intro (antes disso é o
+     poster atrás do preto): um decode de vídeo por vez no iPhone */
+  function ensureVideo() {
+    if (state === 'gate' || state === 'intro') return;
+    if (eyeVideo.paused) {
+      var p = eyeVideo.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
+
+  /* ---------- áudio estilo RE1, tudo sintetizado aqui ----------
+     Musiquinha de fundo de mansão audível em loop sem corte, entrando
+     no crossfade da intro pro olho; sons de menu secos e
+     mecânicos, diferentes dos barulhinhos do menu da lua/DVD. Só o
+     estralo do final continua sendo o arquivo de sempre, destravado
+     MUDO no primeiro toque — nenhum som antes de tocar. */
+  var soundOn = true, shakeOn = true;
+  var crackPool = [], crackIdx = 0, crackUnlocked = false;
+  for (var ci = 0; ci < 3; ci++) {
+    var ca = new Audio('assets/crack.m4a');
+    ca.preload = 'none'; ca.volume = 1;
+    crackPool.push(ca);
+  }
+  function playEl(el) {
+    try { var p = el.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function unlockCrack() {
+    if (crackUnlocked) return;
+    crackUnlocked = true;
+    crackPool.forEach(function (el) {
+      if (!el.paused) return;
+      el.muted = true; el.volume = 0;
+      var p;
+      try { p = el.play(); } catch (e) {}
+      var done = function () {
+        el.pause();
+        try { el.currentTime = 0; } catch (e) {}
+        el.muted = false; el.volume = 1;
+      };
+      if (p && p.then) p.then(done, done);
+      else setTimeout(done, 60);
+    });
+  }
+
+  var audioCtx = null, noiseBuf = null;
+  function ensureAudio() {
+    unlockCrack();
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      var len = audioCtx.sampleRate;
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      var data = noiseBuf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (audioCtx.state === 'suspended') {
+      var p = audioCtx.resume();
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
+  /* ---------- musiquinha de fundo estilo RE1 ----------
+     Pad melódico grave de mansão, sintetizado e em loop sem corte:
+     progressão lenta em lá menor (Am – Fmaj7 – Am(add9) – E), cada
+     acorde entra e sai desvanecendo sobre o próximo, notas esparsas
+     de piano/carrilhão por cima e o vento bem ao fundo. Volume
+     claramente audível (o drone antigo era grave demais e sumia no
+     alto-falante do celular), sem cobrir os cliques mecânicos. */
+  var musicGain = null, padFilter = null, musicStarted = false;
+  var chordTimer = null, nextChordAt = 0, chordIdx = 0;
+  var CHORD_DUR = 6.4;
+  var CHORDS = [
+    [110, 164.81, 220, 261.63, 329.63],   /* Am */
+    [87.31, 130.81, 174.61, 220, 329.63], /* Fmaj7 */
+    [110, 164.81, 246.94, 261.63, 329.63],/* Am(add9) */
+    [82.41, 123.47, 164.81, 207.65, 246.94] /* E */
+  ];
+  /* notas esparsas por acorde: [segundos dentro do acorde, Hz] */
+  var MELODY = [
+    [[0.9, 440], [3.4, 523.25]],
+    [[1.8, 349.23], [4.6, 440]],
+    [[0.9, 493.88], [3.8, 440]],
+    [[1.6, 415.3], [4.4, 329.63]]
+  ];
+  function makeReverb() {
+    var dur = 2.8, rate = audioCtx.sampleRate;
+    var buf = audioCtx.createBuffer(2, rate * dur, rate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < d.length; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.6);
+      }
+    }
+    var conv = audioCtx.createConvolver();
+    conv.buffer = buf;
+    return conv;
+  }
+  function padNote(freq, t, peak) {
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 2.6);
+    g.gain.setValueAtTime(peak, t + CHORD_DUR);
+    g.gain.linearRampToValueAtTime(0.0001, t + CHORD_DUR + 2.8);
+    g.connect(padFilter);
+    [-6, 6].forEach(function (cents) {
+      var o = audioCtx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      o.detune.value = cents;
+      o.connect(g);
+      o.start(t); o.stop(t + CHORD_DUR + 3);
+    });
+  }
+  function bellNote(freq, t) {
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.9);
+    g.connect(musicGain);
+    var o = audioCtx.createOscillator();
+    o.type = 'sine'; o.frequency.value = freq;
+    o.connect(g); o.start(t); o.stop(t + 3);
+    var h = audioCtx.createOscillator();
+    h.type = 'triangle'; h.frequency.value = freq * 2;
+    var hg = audioCtx.createGain(); hg.gain.value = 0.28;
+    h.connect(hg); hg.connect(g);
+    h.start(t); h.stop(t + 3);
+  }
+  function scheduleChord(idx, t) {
+    var notes = CHORDS[idx];
+    notes.forEach(function (freq) { padNote(freq, t, 0.048); });
+    /* fundamental uma oitava abaixo, pra pesar no fone */
+    var sub = audioCtx.createOscillator();
+    sub.type = 'sine'; sub.frequency.value = notes[0] / 2;
+    var sg = audioCtx.createGain();
+    sg.gain.setValueAtTime(0.0001, t);
+    sg.gain.linearRampToValueAtTime(0.055, t + 2.6);
+    sg.gain.setValueAtTime(0.055, t + CHORD_DUR);
+    sg.gain.linearRampToValueAtTime(0.0001, t + CHORD_DUR + 2.8);
+    sub.connect(sg); sg.connect(musicGain);
+    sub.start(t); sub.stop(t + CHORD_DUR + 3);
+    MELODY[idx].forEach(function (n) { bellNote(n[1], t + n[0]); });
+  }
+  function musicScheduler() {
+    if (!audioCtx) return;
+    if (nextChordAt < audioCtx.currentTime - 0.5) {
+      nextChordAt = audioCtx.currentTime + 0.1;
+    }
+    while (nextChordAt < audioCtx.currentTime + 1.6) {
+      scheduleChord(chordIdx % CHORDS.length, nextChordAt);
+      chordIdx++;
+      nextChordAt += CHORD_DUR;
+    }
+  }
+  function startMusic() {
+    ensureAudio();
+    if (!audioCtx) return;
+    if (musicStarted) { setMusic(soundOn, 1.6); return; }
+    musicStarted = true;
+    var t = audioCtx.currentTime;
+    var comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -20; comp.knee.value = 18;
+    comp.ratio.value = 4; comp.attack.value = 0.01; comp.release.value = 0.4;
+    comp.connect(audioCtx.destination);
+    musicGain = audioCtx.createGain();
+    musicGain.gain.value = 0;
+    musicGain.connect(comp);
+    padFilter = audioCtx.createBiquadFilter();
+    padFilter.type = 'lowpass'; padFilter.frequency.value = 1450; padFilter.Q.value = 0.4;
+    padFilter.connect(musicGain);
+    /* salão da mansão: reverb longo sobre o pad */
+    var wet = audioCtx.createGain(); wet.gain.value = 0.5;
+    var verb = makeReverb();
+    padFilter.connect(verb);
+    verb.connect(wet);
+    wet.connect(musicGain);
+    /* vento da mansão bem ao fundo, indo e voltando */
+    var wind = audioCtx.createBufferSource();
+    wind.buffer = noiseBuf; wind.loop = true;
+    var bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 340; bp.Q.value = 0.55;
+    var windGain = audioCtx.createGain(); windGain.gain.value = 0.012;
+    wind.connect(bp); bp.connect(windGain); windGain.connect(musicGain);
+    wind.start(t);
+    var windLfo = audioCtx.createOscillator();
+    windLfo.frequency.value = 0.07;
+    var windDepth = audioCtx.createGain(); windDepth.gain.value = 0.008;
+    windLfo.connect(windDepth); windDepth.connect(windGain.gain);
+    windLfo.start(t);
+    nextChordAt = t + 0.15;
+    chordIdx = 0;
+    musicScheduler();
+    chordTimer = setInterval(musicScheduler, 400);
+    setMusic(soundOn, 2.6);
+  }
+  function setMusic(on, fadeSec) {
+    if (!audioCtx || !musicGain) return;
+    var t = audioCtx.currentTime;
+    var g = musicGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(on ? 0.62 : 0, t + (fadeSec || 1));
+  }
+  /* clique seco mecânico: batida curta de ruído + tom grave caindo */
+  function mechClick(at, fromHz, toHz, dur, gain) {
+    var t = audioCtx.currentTime + at;
+    var o = audioCtx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(fromHz, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(30, toHz), t + dur);
+    var og = audioCtx.createGain();
+    og.gain.setValueAtTime(gain, t);
+    og.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    var olp = audioCtx.createBiquadFilter();
+    olp.type = 'lowpass'; olp.frequency.value = 900;
+    o.connect(olp); olp.connect(og); og.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + .02);
+    var n = audioCtx.createBufferSource();
+    n.buffer = noiseBuf;
+    n.playbackRate.value = .8 + Math.random() * .4;
+    var nhp = audioCtx.createBiquadFilter();
+    nhp.type = 'highpass'; nhp.frequency.value = 1800;
+    var ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(gain * .55, t);
+    ng.gain.exponentialRampToValueAtTime(.0001, t + .028);
+    n.connect(nhp); nhp.connect(ng); ng.connect(audioCtx.destination);
+    n.start(t, Math.random() * .5); n.stop(t + .05);
+  }
+  function thunk(at, fromHz, toHz, dur, gain) {
+    var t = audioCtx.currentTime + at;
+    var o = audioCtx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(fromHz, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(28, toHz), t + dur);
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + .02);
+  }
+  function sfx(name) {
+    ensureAudio();
+    if (name === 'crack') {
+      if (!soundOn) return;
+      var el = crackPool[crackIdx % crackPool.length];
+      crackIdx++;
+      el.muted = false; el.volume = 1;
+      if (!el.ended && el.currentTime > 0.01) { try { el.currentTime = 0; } catch (e) {} }
+      playEl(el);
+      return;
+    }
+    if (!soundOn || !audioCtx) return;
+    if (name === 'move') {
+      mechClick(0, 210, 125, .05, .10);
+    } else if (name === 'decide') {
+      mechClick(0, 170, 95, .06, .13);
+      mechClick(.07, 240, 140, .05, .11);
+      thunk(0, 96, 54, .16, .16);
+    } else if (name === 'cancel') {
+      mechClick(0, 140, 82, .06, .11);
+      thunk(0, 78, 48, .13, .12);
+    } else if (name === 'start') {
+      mechClick(0, 150, 80, .07, .12);
+      thunk(0, 82, 44, .34, .20);
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!audioCtx) return;
+    if (document.hidden) audioCtx.suspend();
+    else if (musicStarted && window.__hubRoute === 'bad') audioCtx.resume();
+  });
+
+  /* ---------- fluxo ----------
+     gate (preto + TOQUE PARA INICIAR) -> intro PH estilo PS1 com som
+     -> crossfade pro olho -> title (Press Any Button) -> main
+     (NEW GAME / CONTINUE? / OPTIONS)
+     NEW GAME -> diff (EASY / NORMAL / EXTREME) -> só confirmando a
+     dificuldade é que entra no jogo (final com flash/crack/blur) e
+     volta pra tela inicial. CONTINUE? -> NO SAVE DATA e volta.
+     OPTIONS -> SOUND / SCREEN SHAKE / BACK. */
+  var state = 'gate'; // gate | intro | crossfade | title | main | diff | options | nosave | ending
+  var menus = {
+    main:    { items: ['NEW GAME', 'CONTINUE?', 'OPTIONS'], sel: 0 },
+    diff:    { items: ['EASY', 'NORMAL', 'EXTREME'], sel: 1 },
+    options: { items: [], sel: 0 }
+  };
+  function optLabels() {
+    return ['SOUND ' + (soundOn ? 'ON' : 'OFF'),
+            'SCREEN SHAKE ' + (shakeOn ? 'ON' : 'OFF'),
+            'BACK'];
+  }
+  var endTimers = [], noSaveTimer = null;
+  function later(ms, fn) { endTimers.push(setTimeout(fn, ms)); }
+  function clearEndTimers() { endTimers.forEach(clearTimeout); endTimers = []; }
+
+  /* demorinha proposital estilo PS1/RE1 ao confirmar uma seleção:
+     o clique soa e o destaque segura ~0,6-0,75s antes de trocar de
+     tela — nada troca instantâneo; toque no meio da espera é ignorado */
+  var busy = false, holdTimer = null;
+  function holdThen(ms, fn) {
+    busy = true;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () { busy = false; holdTimer = null; fn(); }, ms);
+  }
+  function cancelHold() { clearTimeout(holdTimer); holdTimer = null; busy = false; }
+
+  function buildMenu(key) {
+    var labels = key === 'options' ? optLabels() : menus[key].items;
+    menuEl.innerHTML = '';
+    labels.forEach(function (label, i) {
+      var d = document.createElement('div');
+      d.className = 'opt' + (i === menus[key].sel ? ' sel' : '');
+      d.textContent = label;
+      menuEl.appendChild(d);
+    });
+  }
+  function openMenu(key) {
+    state = key;
+    buildMenu(key);
+    stage.classList.remove('title', 'nosave');
+    stage.classList.add('menu-on');
+  }
+  function select(i) {
+    if (busy) return;
+    menus[state].sel = i;
+    for (var j = 0; j < menuEl.children.length; j++) {
+      menuEl.children[j].classList.toggle('sel', j === i);
+    }
+    sfx('move');
+  }
+
+  function toMainFromTitle() {
+    if (busy) return;
+    sfx('start');
+    startMusic();
+    ensureVideo();
+    stage.classList.add('title-hold');
+    holdThen(750, function () {
+      stage.classList.remove('title-hold');
+      menus.main.sel = 0;
+      openMenu('main');
+    });
+  }
+
+  function showNoSave() {
+    state = 'nosave';
+    stage.classList.remove('menu-on');
+    stage.classList.add('nosave');
+    if (shakeOn) {
+      noSaveEl.classList.remove('shaking');
+      void noSaveEl.offsetWidth;
+      noSaveEl.classList.add('shaking');
+    }
+    clearTimeout(noSaveTimer);
+    noSaveTimer = setTimeout(backToMain, 1500);
+  }
+  function backToMain() {
+    clearTimeout(noSaveTimer);
+    if (state === 'nosave') openMenu('main');
+  }
+  function goBack() {
+    if (busy) return;
+    sfx('cancel');
+    holdThen(550, function () { openMenu('main'); });
+  }
+
+  /* final do menu da lua, bem visível (~1,5s de efeito): decide,
+     +0,08s flash branco forte invertendo a tela inteira (overlay
+     difference) com o estralo junto e tremida, negativo segura
+     ~0,2s e dissolve de volta em 0,38s; daí blur progressivo
+     (frost) + zoom leve + escurecimento até o preto total em
+     ~1,5s, segura o preto e volta pro Press Any Button.
+     Só opacity/transform animam — nenhum filter sobre o vídeo.
+     Toque não cancela. */
+  function makeOverlay(id) {
+    var el = document.createElement('div');
+    el.id = id;
+    stage.appendChild(el);
+    return el;
+  }
+  function dropOverlay(id) {
+    var el = document.getElementById(id);
+    if (el) el.remove();
+  }
+  function fadeEl(el, from, to, dur, delay) {
+    if (el.animate) el.animate(
+      [{ opacity: from }, { opacity: to }],
+      { duration: dur, delay: delay || 0, easing: 'linear', fill: 'forwards' });
+    else el.style.opacity = to;
+  }
+  function ending() {
+    state = 'ending';
+    clearEndTimers();
+    later(80, function () {
+      if (state !== 'ending') return;
+      sfx('crack');
+      /* negativo cheio de uma vez, segura e dissolve; o flash nasce
+         aqui e morre logo depois de dissolver */
+      var flash = makeOverlay('bad-flash');
+      flash.style.opacity = 1;
+      fadeEl(flash, 1, 0, 380, 200);
+      later(700, function () { dropOverlay('bad-flash'); });
+      if (shakeOn) {
+        world.classList.remove('shaking');
+        void world.offsetWidth;
+        world.classList.add('shaking');
+      }
+    });
+    later(560, function () {
+      if (state !== 'ending') return;
+      /* a música morre junto com a imagem */
+      setMusic(false, 1.1);
+      /* blur + escurece até o preto, com zoom leve no palco;
+         frost/blackout nascem aqui, não antes */
+      fadeEl(makeOverlay('bad-frost'), 0, 1, 700);
+      fadeEl(makeOverlay('bad-blackout'), 0, 1, 950, 120);
+      if (world.animate) world.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }],
+        { duration: 950, easing: 'ease-out', fill: 'forwards' });
+    });
+    later(2150, function () { if (state === 'ending') toTitle(); });
+  }
+  function toTitle() {
+    clearEndTimers();
+    crackPool.forEach(function (el) {
+      el.pause(); try { el.currentTime = 0; } catch (e) {}
+    });
+    /* de volta ao título, a música volta junto (sem repetir a intro) */
+    if (musicStarted) setMusic(soundOn, 1.8);
+    state = 'title';
+    if (world.getAnimations) world.getAnimations().forEach(function (a) { a.cancel(); });
+    world.classList.remove('shaking');
+    dropOverlay('bad-flash');
+    dropOverlay('bad-frost');
+    var blackout = document.getElementById('bad-blackout');
+    if (blackout) {
+      var wasBlack = parseFloat(getComputedStyle(blackout).opacity) > 0.5;
+      if (blackout.getAnimations) blackout.getAnimations().forEach(function (a) { a.cancel(); });
+      if (wasBlack && blackout.animate) {
+        blackout.style.opacity = 0;
+        blackout.animate([{ opacity: 1 }, { opacity: 0 }],
+          { duration: 450, easing: 'ease-out' });
+        setTimeout(function () { dropOverlay('bad-blackout'); }, 500);
+      } else {
+        blackout.remove();
+      }
+    }
+    stage.classList.remove('menu-on', 'nosave', 'title-hold');
+    stage.classList.add('title');
+    menus.main.sel = 0;
+    buildMenu('main');
+  }
+
+  function choose(i) {
+    if (busy) return;
+    if (state === 'main') {
+      if (i === 0) {
+        sfx('decide');
+        holdThen(650, function () { menus.diff.sel = 1; openMenu('diff'); });
+      } else if (i === 1) {
+        sfx('cancel');
+        holdThen(650, showNoSave);
+      } else {
+        sfx('decide');
+        holdThen(650, function () { menus.options.sel = 0; openMenu('options'); });
+      }
+    } else if (state === 'diff') {
+      sfx('decide');
+      holdThen(700, ending);
+    } else if (state === 'options') {
+      if (i === 0) {
+        sfx('decide');
+        holdThen(500, function () {
+          soundOn = !soundOn;
+          if (soundOn) { startMusic(); sfx('move'); }
+          else setMusic(false, .35);
+          buildMenu('options');
+        });
+      } else if (i === 1) {
+        sfx('decide');
+        holdThen(500, function () {
+          shakeOn = !shakeOn;
+          sfx('move');
+          buildMenu('options');
+        });
+      } else {
+        goBack();
+      }
+    }
+  }
+
+  function hitOpt(x, y) {
+    for (var i = 0; i < menuEl.children.length; i++) {
+      var r = menuEl.children[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+    }
+    return -1;
+  }
+  function tap(x, y) {
+    if (state === 'gate') { startIntro(); return; }
+    if (state === 'intro' || state === 'crossfade' || busy) return;
+    ensureVideo();
+    if (state === 'title') { toMainFromTitle(); return; }
+    if (state === 'ending') return;
+    if (state === 'nosave') { backToMain(); return; }
+    var i = hitOpt(x, y);
+    if (i >= 0) {
+      /* primeiro toque só move o destaque vermelho; tocar de novo
+         no item selecionado confirma */
+      if (i !== menus[state].sel) select(i);
+      else choose(i);
+    } else if (state === 'diff' || state === 'options') {
+      goBack();
+    }
+  }
+
+  stage.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var t = e.changedTouches[0];
+    tap(t.clientX, t.clientY);
+  }, { passive: false });
+  var lastTouch = 0;
+  stage.addEventListener('touchend', function () { lastTouch = Date.now(); }, { passive: true });
+  stage.addEventListener('mousedown', function (e) {
+    if (Date.now() - lastTouch < 700) return;
+    tap(e.clientX, e.clientY);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (window.__hubRoute !== 'bad') return;
+    if (state === 'gate') { startIntro(); return; }
+    if (state === 'intro' || state === 'crossfade' || busy) return;
+    ensureVideo();
+    if (state === 'title') { toMainFromTitle(); return; }
+    if (state === 'ending') return;
+    if (state === 'nosave') { backToMain(); return; }
+    var len = menuEl.children.length;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      var d = e.key === 'ArrowDown' ? 1 : -1;
+      select((menus[state].sel + d + len) % len);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      choose(menus[state].sel);
+    } else if ((e.key === 'Escape' || e.key === 'Backspace') &&
+               (state === 'diff' || state === 'options')) {
+      goBack();
+    }
+  });
+
+  /* ---------- intro do PH que ele fez ----------
+     Um toque no preto e o vídeo dele roda inteiro com o som dele:
+     losango Dreamseeker/OPERATIONS A.P.E v666.3 em fundo branco ->
+     logo PostHuman colorida estilo PlayStation ("Licensed by Bring
+     Me The horizon Entertainment BMTH") -> aviso vermelho "This
+     concert contains scenes of explicit violence and gore".
+     No último ~1,15s o vídeo faz crossfade suave pro olho (imagem e
+     som desvanecendo juntos): olho + logo + Press Any Button emergem
+     por baixo enquanto a musiquinha RE1 entra. Sem corte seco, sem
+     som antes do toque, e toque durante o crossfade não faz nada. */
+  var introFading = false, introFadeTimer = null, crossTimer = null, gateTimer = null;
+  function dropIntro() {
+    clearInterval(introFadeTimer);
+    if (introVideo.parentNode) introVideo.remove();
+    if (gateEl.parentNode) gateEl.remove();
+  }
+  function beginCrossfade(fast) {
+    if (introFading) return;
+    introFading = true;
+    state = 'crossfade';
+    stage.classList.remove('gate');
+    stage.classList.add('title');
+    ensureVideo();
+    startMusic();
+    if (fast) introVideo.style.transitionDuration = '.35s';
+    introVideo.style.opacity = '0';
+    /* som do vídeo dele desvanecendo junto com a imagem */
+    var fadeMs = fast ? 350 : 1150, fadeStart = Date.now();
+    var startVol = introVideo.volume;
+    clearInterval(introFadeTimer);
+    introFadeTimer = setInterval(function () {
+      var k = Math.min(1, (Date.now() - fadeStart) / fadeMs);
+      introVideo.volume = Math.max(0, startVol * (1 - k));
+      if (k >= 1) clearInterval(introFadeTimer);
+    }, 40);
+    crossTimer = setTimeout(function () {
+      dropIntro();
+      if (state === 'crossfade') state = 'title';
+    }, fast ? 450 : 1750);
+  }
+  function skipIntro() {
+    /* se o vídeo falhar, cai direto no título do olho com a música */
+    if (introFading) return;
+    introFading = true;
+    dropIntro();
+    stage.classList.remove('gate');
+    stage.classList.add('title');
+    state = 'title';
+    ensureVideo();
+    startMusic();
+  }
+  function startIntro() {
+    if (state !== 'gate') return;
+    state = 'intro';
+    ensureAudio();
+    introVideo.volume = 1;
+    var p;
+    try { p = introVideo.play(); } catch (e) { skipIntro(); return; }
+    if (p && p.catch) p.catch(function () { hubGateFallback(); });
+  }
+  introVideo.addEventListener('playing', function () {
+    gateEl.classList.add('gone');
+    clearTimeout(gateTimer);
+    gateTimer = setTimeout(function () {
+      if (gateEl.parentNode) gateEl.remove();
+    }, 650);
+  });
+  introVideo.addEventListener('timeupdate', function () {
+    /* crossfade no último ~1,15s do vídeo dele (23,74s no total),
+       pra imagem e som saírem desvanecendo pro menu do olho */
+    if (state === 'intro' && isFinite(introVideo.duration) &&
+        introVideo.duration > 0 &&
+        introVideo.currentTime >= introVideo.duration - 1.15) {
+      beginCrossfade(false);
+    }
+  });
+  introVideo.addEventListener('ended', function () {
+    if (state === 'intro') beginCrossfade(true);
+  });
+  introVideo.addEventListener('error', function () {
+    if (state === 'gate' || state === 'intro') skipIntro();
+  });
+
+  buildMenu('main');
+
+  /* ---------- hub: armar no toque da seleção, revelar com som ---------- */
+  function hubGateFallback() {
+    if (state !== 'intro') return;
+    state = 'gate';
+    introVideo.muted = false;
+    gateEl.classList.remove('gone');
+    gateEl.classList.add('show');
+  }
+  window.__hubMods = window.__hubMods || {};
+  window.__hubMods.bad = {
+    canStepBack: function () {
+      return state === 'diff' || state === 'options' || state === 'nosave' ||
+             state === 'main' || state === 'ending';
+    },
+    stepBack: function () {
+      cancelHold();
+      if (state === 'diff' || state === 'options' || state === 'nosave') {
+        clearTimeout(noSaveTimer);
+        sfx('cancel');
+        openMenu('main');
+        return true;
+      }
+      if (state === 'main') { sfx('cancel'); toTitle(); return true; }
+      if (state === 'ending') { toTitle(); return true; }
+      return false;
+    },
+    arm: function () {
+      ensureAudio();
+      if (!introVideo.parentNode) stage.appendChild(introVideo);
+      if (!gateEl.parentNode) stage.appendChild(gateEl);
+      introVideo.muted = true;
+      startIntro();
+    },
+    enter: function () {
+      introVideo.muted = false; introVideo.volume = 1;
+      if (state === 'intro' && introVideo.paused) {
+        var p = null;
+        try { p = introVideo.play(); } catch (e) { hubGateFallback(); }
+        if (p && p.catch) p.catch(function () { hubGateFallback(); });
+      }
+    },
+    reset: function () {
+      clearEndTimers(); clearTimeout(noSaveTimer);
+      clearInterval(introFadeTimer);
+      clearTimeout(holdTimer); clearTimeout(crossTimer); clearTimeout(gateTimer);
+      busy = false; introFading = false; state = 'gate';
+      eyeVideo.pause(); introVideo.pause();
+      try { introVideo.currentTime = 0; } catch (e) {}
+      introVideo.muted = false; introVideo.volume = 1;
+      introVideo.style.opacity = '1'; introVideo.style.transitionDuration = '';
+      gateEl.classList.remove('gone', 'show');
+      if (!introVideo.parentNode) stage.appendChild(introVideo);
+      if (!gateEl.parentNode) stage.appendChild(gateEl);
+      dropOverlay('bad-flash'); dropOverlay('bad-frost'); dropOverlay('bad-blackout');
+      if (world.getAnimations) world.getAnimations().forEach(function (a) { a.cancel(); });
+      world.classList.remove('shaking');
+      stage.classList.remove('title', 'menu-on', 'nosave', 'title-hold');
+      stage.classList.add('gate');
+      menus.main.sel = 0; menus.diff.sel = 1; menus.options.sel = 0;
+      buildMenu('main');
+      crackPool.forEach(function (el) { el.pause(); });
+      if (musicStarted) setMusic(false, .01);
+      if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+    }
+  };
+
+})();
+
+</script>
+<script>
+
+(function () {
+  'use strict';
+  var stage = document.getElementById('sig-stage');
+  var world = document.getElementById('sig-world');
+  var menuEl = document.getElementById('sig-menu');
+  var noSaveEl = document.getElementById('sig-noSave');
+  var eyeVideo = document.getElementById('sig-eye');
+  var introVideo = document.getElementById('sig-introVideo');
+  var gateEl = document.getElementById('sig-gate');
+  var state = 'gate'; // gate | intro | crossfade | title | main | diff | options | nosave | ending
+
+  /* o olho só começa a rodar no crossfade da intro (antes disso é o
+     preto puro do gate e o vídeo dele; dois vídeos decodificando
+     juntos pesariam e poderiam travar a intro) */
+  function ensureVideo() {
+    if (state === 'gate' || state === 'intro') return;
+    if (eyeVideo.paused) {
+      var p = eyeVideo.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+  }
+  ensureVideo();
+
+  /* ---------- áudio: mesmos barulhinhos do menu da lua ----------
+     Elementos nativos pré-carregados em pool e destravados sem mudo
+     no primeiro toque (padrão que funciona no iPhone). */
+  var SFX_FILES = {
+    start: 'assets/start.m4a', move: 'assets/move.m4a',
+    decide: 'assets/decide.m4a', cancel: 'assets/cancel.m4a',
+    crack: 'assets/crack.m4a'
+  };
+  var pools = {}, poolIdx = {}, poolsUnlocked = false;
+  Object.keys(SFX_FILES).forEach(function (name) {
+    pools[name] = []; poolIdx[name] = 0;
+    var a = new Audio(SFX_FILES[name]);
+    a.preload = 'none'; a.volume = 1;
+    pools[name].push(a);
+  });
+  function playEl(el) {
+    try { var p = el.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function unlockPools() {
+    if (poolsUnlocked) return;
+    poolsUnlocked = true;
+    Object.keys(pools).forEach(function (name) {
+      pools[name].forEach(function (el) {
+        if (!el.paused) return;
+        el.volume = 0;
+        var p = null;
+        try { p = el.play(); } catch (e) {}
+        if (p && p.catch) p.catch(function () {});
+        var stop = function () {
+          if (!el.paused) el.pause();
+          try { el.currentTime = 0; } catch (e) {}
+          el.volume = 1;
+        };
+        if (p && p.then) p.then(stop, stop);
+        else setTimeout(stop, 60);
+      });
+    });
+  }
+  var soundOn = true, shakeOn = true;
+  function sfx(name) {
+    if (!soundOn || !pools[name]) { unlockPools(); return; }
+    var el = pools[name][poolIdx[name] % pools[name].length];
+    poolIdx[name]++;
+    if (!el.ended && el.currentTime > 0.01) { try { el.currentTime = 0; } catch (e) {} }
+    el.volume = 1;
+    playEl(el);
+    unlockPools();
+  }
+
+  /* ---------- fluxo ----------
+     gate (preto + TOQUE PARA INICIAR) -> intro PH estilo PS1 com som
+     -> crossfade pro olho -> title (PRESS ANY BUTON) -> main
+     (NEW GAME / CONTINUE? / OPTIONS)
+     NEW GAME -> diff (EASY / NORMAL / EXTREME) -> só confirmando a
+     dificuldade é que entra no jogo (final com flash/crack/blur) e
+     volta pro PRESS ANY BUTON (sem repetir a intro).
+     CONTINUE? -> NO SAVE DATA e volta.
+     OPTIONS -> SOUND / SCREEN SHAKE / BACK. */
+  var menus = {
+    main:    { items: ['NEW GAME', 'CONTINUE?', 'OPTIONS'], sel: 0 },
+    diff:    { items: ['EASY', 'NORMAL', 'EXTREME'], sel: 1 },
+    options: { items: [], sel: 0 }
+  };
+  function optLabels() {
+    return ['SOUND ' + (soundOn ? 'ON' : 'OFF'),
+            'SCREEN SHAKE ' + (shakeOn ? 'ON' : 'OFF'),
+            'BACK'];
+  }
+  var endTimers = [], noSaveTimer = null;
+  function later(ms, fn) { endTimers.push(setTimeout(fn, ms)); }
+  function clearEndTimers() { endTimers.forEach(clearTimeout); endTimers = []; }
+
+  /* demorinha proposital estilo PS1 ao confirmar uma seleção: o
+     clique soa e a tela segura ~0,65-0,75s antes de trocar — nada
+     troca instantâneo; toque no meio da espera é ignorado */
+  var busy = false, holdTimer = null;
+  function holdThen(ms, fn) {
+    busy = true;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () { busy = false; holdTimer = null; fn(); }, ms);
+  }
+  function cancelHold() { clearTimeout(holdTimer); holdTimer = null; busy = false; }
+
+  function buildMenu(key) {
+    var labels = key === 'options' ? optLabels() : menus[key].items;
+    menuEl.innerHTML = '';
+    labels.forEach(function (label, i) {
+      var d = document.createElement('div');
+      d.className = 'opt' + (i === menus[key].sel ? ' sel' : '');
+      d.textContent = label;
+      menuEl.appendChild(d);
+    });
+  }
+  /* sem mãozinha: só o item selecionado acende vermelhinho */
+  function paintSel() {
+    var sel = menus[state] ? menus[state].sel : 0;
+    for (var i = 0; i < menuEl.children.length; i++) {
+      menuEl.children[i].classList.toggle('sel', i === sel);
+    }
+  }
+  function openMenu(key) {
+    state = key;
+    buildMenu(key);
+    stage.classList.remove('title', 'nosave');
+    stage.classList.add('menu-on');
+    paintSel();
+  }
+  function select(i) {
+    if (busy) return;
+    menus[state].sel = i;
+    paintSel();
+    sfx('move');
+  }
+
+  function toMainFromTitle() {
+    if (busy) return;
+    sfx('start');
+    ensureVideo();
+    stage.classList.add('title-hold');
+    holdThen(750, function () {
+      stage.classList.remove('title-hold');
+      menus.main.sel = 0;
+      openMenu('main');
+    });
+  }
+
+  function showNoSave() {
+    state = 'nosave';
+    stage.classList.remove('menu-on');
+    stage.classList.add('nosave');
+    if (shakeOn) {
+      noSaveEl.classList.remove('shaking');
+      void noSaveEl.offsetWidth;
+      noSaveEl.classList.add('shaking');
+    }
+    clearTimeout(noSaveTimer);
+    noSaveTimer = setTimeout(backToMain, 1500);
+  }
+  function backToMain() {
+    clearTimeout(noSaveTimer);
+    if (state === 'nosave') openMenu('main');
+  }
+  function goBack() {
+    if (busy) return;
+    sfx('cancel');
+    holdThen(550, function () { openMenu('main'); });
+  }
+
+  /* final do menu da lua, bem visível (~1,5s de efeito): decide,
+     +0,08s flash branco forte invertendo a tela inteira (overlay
+     difference) com o estralo junto e tremida, negativo segura
+     ~0,2s e dissolve de volta em 0,38s; daí blur progressivo
+     (frost) + zoom leve + escurecimento até o preto total em
+     ~1,5s, segura o preto e volta pro PRESS ANY BUTON.
+     Só opacity/transform animam — nenhum filter sobre o vídeo.
+     Toque não cancela. */
+  function makeOverlay(id) {
+    var el = document.createElement('div');
+    el.id = id;
+    stage.appendChild(el);
+    return el;
+  }
+  function dropOverlay(id) {
+    var el = document.getElementById(id);
+    if (el) el.remove();
+  }
+  function fadeEl(el, from, to, dur, delay) {
+    if (el.animate) el.animate(
+      [{ opacity: from }, { opacity: to }],
+      { duration: dur, delay: delay || 0, easing: 'linear', fill: 'forwards' });
+    else el.style.opacity = to;
+  }
+  function ending() {
+    state = 'ending';
+    clearEndTimers();
+    later(80, function () {
+      if (state !== 'ending') return;
+      sfx('crack');
+      /* negativo cheio de uma vez, segura e dissolve; o flash nasce
+         aqui e morre logo depois de dissolver */
+      var flash = makeOverlay('sig-flash');
+      flash.style.opacity = 1;
+      fadeEl(flash, 1, 0, 380, 200);
+      later(700, function () { dropOverlay('sig-flash'); });
+      if (shakeOn) {
+        world.classList.remove('shaking');
+        void world.offsetWidth;
+        world.classList.add('shaking');
+      }
+    });
+    later(560, function () {
+      if (state !== 'ending') return;
+      /* blur + escurece até o preto, com zoom leve no palco;
+         frost/blackout nascem aqui, não antes */
+      fadeEl(makeOverlay('sig-frost'), 0, 1, 700);
+      fadeEl(makeOverlay('sig-blackout'), 0, 1, 950, 120);
+      if (world.animate) world.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }],
+        { duration: 950, easing: 'ease-out', fill: 'forwards' });
+    });
+    later(2150, function () { if (state === 'ending') toTitle(); });
+  }
+  function toTitle() {
+    clearEndTimers();
+    if (pools.crack) pools.crack.forEach(function (el) {
+      el.pause(); try { el.currentTime = 0; } catch (e) {}
+    });
+    state = 'title';
+    if (world.getAnimations) world.getAnimations().forEach(function (a) { a.cancel(); });
+    world.classList.remove('shaking');
+    dropOverlay('sig-flash');
+    dropOverlay('sig-frost');
+    var blackout = document.getElementById('sig-blackout');
+    if (blackout) {
+      var wasBlack = parseFloat(getComputedStyle(blackout).opacity) > 0.5;
+      if (blackout.getAnimations) blackout.getAnimations().forEach(function (a) { a.cancel(); });
+      if (wasBlack && blackout.animate) {
+        blackout.style.opacity = 0;
+        blackout.animate([{ opacity: 1 }, { opacity: 0 }],
+          { duration: 450, easing: 'ease-out' });
+        setTimeout(function () { dropOverlay('sig-blackout'); }, 500);
+      } else {
+        blackout.remove();
+      }
+    }
+    stage.classList.remove('menu-on', 'nosave', 'title-hold');
+    stage.classList.add('title');
+    menus.main.sel = 0;
+    buildMenu('main');
+    paintSel();
+  }
+
+  function choose(i) {
+    if (busy) return;
+    if (state === 'main') {
+      if (i === 0) {
+        sfx('decide');
+        holdThen(650, function () { menus.diff.sel = 1; openMenu('diff'); });
+      } else if (i === 1) {
+        sfx('cancel');
+        holdThen(650, showNoSave);
+      } else {
+        sfx('decide');
+        holdThen(650, function () { menus.options.sel = 0; openMenu('options'); });
+      }
+    } else if (state === 'diff') {
+      sfx('decide');
+      holdThen(700, ending);
+    } else if (state === 'options') {
+      if (i === 0) {
+        sfx('decide');
+        holdThen(500, function () {
+          soundOn = !soundOn;
+          if (soundOn) sfx('move'); else unlockPools();
+          buildMenu('options');
+        });
+      } else if (i === 1) {
+        sfx('decide');
+        holdThen(500, function () {
+          shakeOn = !shakeOn;
+          sfx('move');
+          buildMenu('options');
+        });
+      } else {
+        goBack();
+      }
+    }
+  }
+
+  function hitOpt(x, y) {
+    for (var i = 0; i < menuEl.children.length; i++) {
+      var r = menuEl.children[i].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return i;
+    }
+    return -1;
+  }
+  function tap(x, y) {
+    if (state === 'gate') { startIntro(); return; }
+    if (state === 'intro' || state === 'crossfade' || busy) return;
+    ensureVideo();
+    if (state === 'title') { toMainFromTitle(); return; }
+    if (state === 'ending') return;
+    if (state === 'nosave') { backToMain(); return; }
+    var i = hitOpt(x, y);
+    if (i >= 0) {
+      /* primeiro toque só acende o item; tocar de novo no
+         selecionado confirma */
+      if (i !== menus[state].sel) select(i);
+      else choose(i);
+    } else if (state === 'diff' || state === 'options') {
+      goBack();
+    }
+  }
+
+  stage.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var t = e.changedTouches[0];
+    tap(t.clientX, t.clientY);
+  }, { passive: false });
+  var lastTouch = 0;
+  stage.addEventListener('touchend', function () { lastTouch = Date.now(); }, { passive: true });
+  stage.addEventListener('mousedown', function (e) {
+    if (Date.now() - lastTouch < 700) return;
+    tap(e.clientX, e.clientY);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (window.__hubRoute !== 'sig') return;
+    if (state === 'gate') { startIntro(); return; }
+    if (state === 'intro' || state === 'crossfade' || busy) return;
+    ensureVideo();
+    if (state === 'title') { toMainFromTitle(); return; }
+    if (state === 'ending') return;
+    if (state === 'nosave') { backToMain(); return; }
+    var len = menuEl.children.length;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      var d = e.key === 'ArrowDown' ? 1 : -1;
+      select((menus[state].sel + d + len) % len);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      choose(menus[state].sel);
+    } else if ((e.key === 'Escape' || e.key === 'Backspace') &&
+               (state === 'diff' || state === 'options')) {
+      goBack();
+    }
+  });
+
+  /* ---------- intro do PH que ele fez ----------
+     Um toque no preto e o vídeo dele roda inteiro com o som dele:
+     losango Dreamseeker -> logo PostHuman colorida estilo
+     PlayStation ("Licensed by Bring Me The Horizon Entertainment")
+     -> aviso vermelho. No último ~1,15s o vídeo faz crossfade suave
+     pro olho (imagem e som desvanecendo juntos): olho + logo +
+     PRESS ANY BUTON emergem por baixo. Sem corte seco, nenhum som
+     antes do toque, toque durante a intro/crossfade não faz nada. */
+  var introFading = false, introFadeTimer = null, crossTimer = null, gateTimer = null;
+  var eyeLoadStarted = false;
+  function startEyeLoad() {
+    /* um video por vez: o olho so comeca a baixar depois que a
+       intro foi pausada/removida, nunca durante ela */
+    if (eyeLoadStarted) return;
+    eyeLoadStarted = true;
+    eyeVideo.preload = 'auto';
+    if (eyeVideo.paused && eyeVideo.readyState < 3) {
+      try { eyeVideo.load(); } catch (e) {}
+    }
+  }
+  var introWatch = null, introLastTime = -1, introLastAdvance = 0;
+  function stopIntroWatch() { clearInterval(introWatch); introWatch = null; }
+  function dropIntro() {
+    clearInterval(introFadeTimer);
+    stopIntroWatch();
+    /* libera o decoder da intro antes do olho seguir sozinho */
+    try {
+      introVideo.pause();
+      introVideo.removeAttribute('src');
+      while (introVideo.firstChild) introVideo.removeChild(introVideo.firstChild);
+      introVideo.load();
+    } catch (e) {}
+    if (introVideo.parentNode) introVideo.remove();
+    if (gateEl.parentNode) gateEl.remove();
+  }
+  function beginCrossfade(fast) {
+    if (introFading) return;
+    introFading = true;
+    stopIntroWatch();
+    /* um decoder por vez: pausa a intro ANTES de o olho carregar/
+       rodar (o audio dela ja acabou aos ~13,9s; o resto e silencio,
+       entao nada se perde). O ultimo quadro dela desvanece por cima
+       do olho comecando, com o poster segurando o fundo. */
+    try { introVideo.pause(); } catch (e) {}
+    startEyeLoad();
+    state = 'crossfade';
+    stage.classList.remove('gate');
+    stage.classList.add('title');
+    ensureVideo();
+    if (fast) introVideo.style.transitionDuration = '.35s';
+    introVideo.style.opacity = '0';
+    crossTimer = setTimeout(function () {
+      dropIntro();
+      if (state === 'crossfade') state = 'title';
+    }, fast ? 450 : 1250);
+  }
+  function skipIntro() {
+    /* se o vídeo falhar ou travar, cai direto no título do olho:
+       o teste nunca fica preso na intro */
+    if (introFading) return;
+    introFading = true;
+    dropIntro();
+    startEyeLoad();
+    stage.classList.remove('gate');
+    stage.classList.add('title');
+    state = 'title';
+    ensureVideo();
+  }
+  function startIntro() {
+    if (state !== 'gate') return;
+    state = 'intro';
+    unlockPools();
+    introVideo.volume = 1;
+    introLastTime = -1;
+    introLastAdvance = Date.now();
+    stopIntroWatch();
+    introWatch = setInterval(function () {
+      if (state !== 'intro') { stopIntroWatch(); return; }
+      if (introVideo.currentTime !== introLastTime) {
+        introLastTime = introVideo.currentTime;
+        introLastAdvance = Date.now();
+      } else if (Date.now() - introLastAdvance > 5000) {
+        skipIntro();
+      }
+    }, 1000);
+    var p;
+    try { p = introVideo.play(); } catch (e) { skipIntro(); return; }
+    if (p && p.catch) p.catch(function () { hubGateFallback(); });
+  }
+  introVideo.addEventListener('playing', function () {
+    gateEl.classList.add('gone');
+    clearTimeout(gateTimer);
+    gateTimer = setTimeout(function () {
+      if (gateEl.parentNode) gateEl.remove();
+    }, 650);
+  });
+  introVideo.addEventListener('timeupdate', function () {
+    /* crossfade no último ~1,15s do vídeo dele (23,74s no total),
+       pra imagem e som saírem desvanecendo pro menu do olho */
+    if (state === 'intro' && isFinite(introVideo.duration) &&
+        introVideo.duration > 0) {
+      if (introVideo.currentTime >= introVideo.duration - 1.15) {
+        beginCrossfade(false);
+      }
+    }
+  });
+  introVideo.addEventListener('ended', function () {
+    if (state === 'intro') beginCrossfade(true);
+  });
+  introVideo.addEventListener('error', function () {
+    if (state === 'gate' || state === 'intro') skipIntro();
+  });
+
+  buildMenu('main');
+
+  /* ---------- hub: armar no toque da seleção, revelar com som ---------- */
+  function hubGateFallback() {
+    if (state !== 'intro') return;
+    stopIntroWatch();
+    state = 'gate';
+    introVideo.muted = false;
+    gateEl.classList.remove('gone');
+    gateEl.classList.add('show');
+  }
+  window.__hubMods = window.__hubMods || {};
+  window.__hubMods.sig = {
+    canStepBack: function () {
+      return state === 'diff' || state === 'options' || state === 'nosave' ||
+             state === 'main' || state === 'ending';
+    },
+    stepBack: function () {
+      cancelHold();
+      if (state === 'diff' || state === 'options' || state === 'nosave') {
+        clearTimeout(noSaveTimer);
+        sfx('cancel');
+        openMenu('main');
+        return true;
+      }
+      if (state === 'main') { sfx('cancel'); toTitle(); return true; }
+      if (state === 'ending') { toTitle(); return true; }
+      return false;
+    },
+    arm: function () {
+      if (!introVideo.parentNode) stage.appendChild(introVideo);
+      if (!gateEl.parentNode) stage.appendChild(gateEl);
+      introVideo.muted = true;
+      startIntro();
+    },
+    enter: function () {
+      introVideo.muted = false; introVideo.volume = 1;
+      if (state === 'intro' && introVideo.paused) {
+        var p = null;
+        try { p = introVideo.play(); } catch (e) { hubGateFallback(); }
+        if (p && p.catch) p.catch(function () { hubGateFallback(); });
+      }
+    },
+    reset: function () {
+      clearEndTimers(); clearTimeout(noSaveTimer);
+      clearInterval(introFadeTimer); stopIntroWatch();
+      clearTimeout(holdTimer); clearTimeout(crossTimer); clearTimeout(gateTimer);
+      busy = false; introFading = false; state = 'gate';
+      eyeVideo.pause(); introVideo.pause();
+      if (!introVideo.querySelector('source')) {
+        introVideo.innerHTML =
+          '<source src="assets/intro-ph-hevc.mp4" type="video/mp4; codecs=hvc1">' +
+          '<source src="assets/intro-ph-h264.mp4" type="video/mp4">';
+      }
+      try { introVideo.currentTime = 0; } catch (e) {}
+      introVideo.muted = false; introVideo.volume = 1;
+      introVideo.style.opacity = '1'; introVideo.style.transitionDuration = '';
+      gateEl.classList.remove('gone', 'show');
+      if (!introVideo.parentNode) stage.appendChild(introVideo);
+      if (!gateEl.parentNode) stage.appendChild(gateEl);
+      dropOverlay('sig-flash'); dropOverlay('sig-frost'); dropOverlay('sig-blackout');
+      if (world.getAnimations) world.getAnimations().forEach(function (a) { a.cancel(); });
+      world.classList.remove('shaking');
+      stage.classList.remove('title', 'menu-on', 'nosave', 'title-hold');
+      stage.classList.add('gate');
+      menus.main.sel = 0; menus.diff.sel = 1; menus.options.sel = 0;
+      buildMenu('main');
+      Object.keys(pools).forEach(function (n) {
+        pools[n].forEach(function (el) { el.pause(); });
+      });
+    }
+  };
+
+})();
+
+</script>
+<script>
+
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var stage=$('lua-stage'), hand=$('lua-hand'), world=$('lua-world');
+  var state='idle';           // power | intro | press | main | diff | options | ending
+  var musicOn=true, sfxOn=true, endTimers=[];
+  function later(ms,fn){ endTimers.push(setTimeout(fn,ms)); }
+  function clearEndTimers(){ endTimers.forEach(clearTimeout); endTimers=[]; }
+  /* negativo do final via WAAPI, sem classe CSS: não gruda, não vaza
+     pro toque seguinte e não briga com transition nenhuma */
+  function invertFlash(){
+    if(world.animate) world.animate(
+      [{filter:'invert(1)'},{filter:'invert(0)'}],
+      {duration:210, easing:'linear'});
+  }
+  var menus={
+    main:{ el:$('lua-main-menu'), items:['NEW GAME','CONTINUE GAME','OPTIONS'], sel:0 },
+    diff:{ el:$('lua-diff-menu'), items:['EASY','NORMAL','EXTREME'], sel:1 },
+    options:{ el:$('lua-opt-menu'), items:[], sel:0 }
+  };
+  function optLabels(){ return ['MUSIC '+(musicOn?'ON':'OFF'), 'SOUND '+(sfxOn?'ON':'OFF'), 'BACK']; }
+  function menuLen(key){ return key==='options' ? 3 : menus[key].items.length; }
+
+  /* ---------- áudio limpo, separado, sem plateia/eco do DVD ----------
+     Música: tema orquestral do próprio menu NeXGen (não é o Prelude do
+     Final Fantasy — conferido nota a nota: melodia lenta em Sol menor,
+     Dó6–Si♭5–Dó6–Mi♭5–Fá5…, sem arpejo). É score não lançado da banda,
+     sem fonte limpa separada; o áudio do vídeo é direto, sem plateia
+     nessa parte. Loop exato da frase do título, 31,900s→47,900s do
+     vídeo (16.000s, a frase repete em 47,900s), emenda com crossfade.
+     Barulhinhos separados: move = cursor de menu FF, decide = decide FF,
+     start = menu click + decide, cancel = menu click grave.
+     Final igual ao vídeo 16:9 (medido frame a frame, decide do
+     EXTREME em 4,15s): negativo em 4,29s dissolvendo em 0,21s,
+     barulhão em 4,50s — crack.m4a é o corte exato desse trecho do
+     vídeo (4,495s, cauda com fade), não som de biblioteca — imagem
+     segura até 5,50s e escurecendo com blur até o preto em 7,46s,
+     música sumindo atrás até o silêncio.
+     Música cheia no título; ao selecionar ela abaixa e os cliques ficam
+     evidentes por cima. Elementos <audio> nativos pré-carregados e
+     destravados sem mudo no toque do power (padrão que funciona no
+     iPhone); nenhum UI extra na tela. */
+  var MUSIC_FULL=.9, MUSIC_DUCK=.4;
+  var SFX_FILES={ move:'assets/move.m4a', decide:'assets/decide.m4a',
+                  start:'assets/start.m4a', cancel:'assets/cancel.m4a',
+                  crack:'assets/crack.m4a' };
+  var pools={}, poolIdx={};
+  Object.keys(SFX_FILES).forEach(function(name){
+    pools[name]=[]; poolIdx[name]=0;
+    for(var i=0;i<3;i++){
+      var a=new Audio(SFX_FILES[name]);
+      a.preload='none'; a.volume=1;
+      a.addEventListener('ended',function(){ this._sfxBusy=false; });
+      pools[name].push(a);
+    }
+  });
+  var musicEl=new Audio('assets/menu-theme.m4a');
+  musicEl.loop=true; musicEl.preload='none'; musicEl.volume=0;
+  var poolsUnlocked=false, fadeTimer=null, duckTimer=null;
+  var sfxArmed=false, musicUnlocked=false;
+  function playEl(el){
+    try{ var p=el.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+  }
+  function fadeMusic(to,ms,done){
+    clearInterval(fadeTimer);
+    var from=musicEl.volume, t0=Date.now();
+    fadeTimer=setInterval(function(){
+      var k=Math.min(1,(Date.now()-t0)/ms);
+      musicEl.volume=from+(to-from)*k;
+      if(k>=1){ clearInterval(fadeTimer); if(done) done(); }
+    },30);
+  }
+  /* nível da música conforme a tela: cheia no título, baixa nos menus */
+  function musicLevel(){ return state==='press' ? MUSIC_FULL : MUSIC_DUCK; }
+  /* entra na hora, dentro do gesto do toque (limite do iOS), e fica em loop */
+  function startMusic(){
+    if(!musicOn || state==='ending') return;
+    if(musicEl.paused){ musicEl.volume=0; playEl(musicEl); fadeMusic(musicLevel(),700); }
+    else if(Math.abs(musicEl.volume-musicLevel())>.25) fadeMusic(musicLevel(),700);
+  }
+  function stopMusic(){
+    clearTimeout(duckTimer);
+    if(musicEl.paused) return;
+    fadeMusic(0,500,function(){ musicEl.pause(); });
+  }
+  /* destrava os elementos parados sem mexer no que já está tocando,
+     pra não atrasar nem cortar o som do toque atual */
+  function unlockPools(){
+    if(poolsUnlocked) return;
+    poolsUnlocked=true;
+    Object.keys(pools).forEach(function(name){
+      pools[name].forEach(function(el){
+        if(!el.paused || el._sfxBusy) return;
+        el.volume=0;
+        var p=null;
+        try{ p=el.play(); }catch(e){}
+        if(p && p.catch) p.catch(function(){});
+        var stop=function(){
+          if(el._sfxBusy) return;
+          if(!el.paused) el.pause();
+          try{ el.currentTime=0; }catch(e){}
+          el.volume=1;
+        };
+        if(p && p.then) p.then(stop,stop);
+        else setTimeout(stop,60);
+      });
+    });
+  }
+  function unlockMusic(){
+    if(musicUnlocked) return;
+    musicUnlocked=true;
+    musicEl.volume=0;
+    var p=null;
+    try{ p=musicEl.play(); }catch(e){}
+    var stop=function(){
+      if(state==='press' || menus[state]) return;
+      if(!musicEl.paused) musicEl.pause();
+      try{ musicEl.currentTime=0; }catch(e){}
+    };
+    if(p && p.then) p.then(stop).catch(function(){ musicUnlocked=false; });
+    else stop();
+  }
+  function unlockAudio(){ unlockPools(); }
+  function sfx(name){
+    if(!sfxArmed) return;
+    if(!sfxOn || !pools[name]) { unlockPools(); return; }
+    var el=pools[name][poolIdx[name]%pools[name].length];
+    poolIdx[name]++;
+    /* sem seek quando o elemento está no início ou já terminou: play() direto,
+       sem o atraso que o currentTime=0 causa no iPhone */
+    if(!el.ended && el.currentTime>0.01){ try{ el.currentTime=0; }catch(e){} }
+    el._sfxBusy=true; el.volume=1;
+    playEl(el);
+    unlockPools();
+  }
+
+  /* ---------- menus ---------- */
+  function buildMenu(key){
+    var m=menus[key];
+    var labels = key==='options' ? optLabels() : m.items;
+    m.el.innerHTML='';
+    labels.forEach(function(label,i){
+      var b=document.createElement('button');
+      b.className='item'+(i===m.sel?' sel':'');
+      b.textContent=label;
+      b.addEventListener('pointerdown',function(ev){ ev.preventDefault(); tapItem(key,i); });
+      b.addEventListener('mouseenter',function(){ if(state===key&&m.sel!==i) select(key,i,true); });
+      m.el.appendChild(b);
+    });
+  }
+  function hideMenus(){ Object.keys(menus).forEach(function(k){ menus[k].el.classList.remove('on'); }); }
+  function openMenu(key){
+    state=key; hideMenus();
+    buildMenu(key);
+    menus[key].el.classList.add('on');
+    requestAnimationFrame(function(){ placeHand(menus[key].el.children[menus[key].sel]); });
+  }
+  function placeHand(itemEl){
+    if(!itemEl) return;
+    var zone=$('lua-menu-zone').getBoundingClientRect();
+    var r=itemEl.getBoundingClientRect();
+    /* borda esquerda do texto de verdade (não do botão), igual ao vídeo:
+       dedo aponta pro item sem cobrir, com folga de ~2,4% da largura */
+    var textLeft=r.left+r.width/2;
+    try{
+      var range=document.createRange();
+      range.selectNodeContents(itemEl);
+      var tr=range.getBoundingClientRect();
+      if(tr.width>0) textLeft=tr.left;
+    }catch(e){}
+    var isPress=itemEl.id==='lua-ps-btn';
+    var handW=zone.width*(isPress?0.109:0.083), handH=handW*320/696;
+    hand.style.width=handW+'px';
+    var x=(textLeft-zone.left)-zone.width*0.024-handW;
+    var y=(r.top-zone.top)+r.height/2+zone.height*0.06-handH/2;
+    hand.style.transform='translate3d('+x+'px,'+y+'px,0)';
+    hand.classList.add('on');
+  }
+  function select(key,i,sound){
+    var m=menus[key]; m.sel=i;
+    Array.prototype.forEach.call(m.el.children,function(c,j){ c.classList.toggle('sel',j===i); });
+    placeHand(m.el.children[i]);
+    if(sound) sfx('move');
+  }
+  function tapItem(key,i){
+    if(state!==key) return;
+    startMusic();
+    if(menus[key].sel!==i){
+      select(key,i,true);
+      setTimeout(function(){ if(state===key&&menus[key].sel===i) chooseItem(key,i); },80);
+    } else {
+      chooseItem(key,i);
+    }
+  }
+  function chooseItem(key,i){
+    if(key==='main'){
+      if(i===0){ sfx('decide'); openMenu('diff'); }
+      else if(i===1){
+        sfx('cancel');
+        var el=menus.main.el.children[1];
+        el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+      }
+      else { sfx('decide'); openMenu('options'); }
+    } else if(key==='diff'){
+      /* final medido frame a frame do vídeo (decide do EXTREME = 0):
+         +0,14s negativo cheio dissolvendo linear em 0,21s;
+         +0,36s barulhão (corte exato do vídeo, assets/crack.m4a);
+         imagem segura normal até +1,35s; daí escurece com blur leve,
+         linear por 1,96s, preto completo em +3,31s; segura no preto
+         e volta pro PRESS START. Toque durante não cancela. */
+      state='ending';
+      sfx('decide');
+      clearEndTimers();
+      later(140,function(){ if(state==='ending') invertFlash(); });
+      later(360,function(){ if(state==='ending') sfx('crack'); });
+      clearTimeout(duckTimer);
+      later(360,function(){
+        if(state==='ending' && !musicEl.paused)
+          fadeMusic(0,3000,function(){ musicEl.pause(); });
+      });
+      later(1350,function(){
+        if(state!=='ending') return;
+        var bo=$('lua-blackout');
+        if(bo.animate) bo.animate([{opacity:0},{opacity:1}],
+          {duration:1960,easing:'linear',fill:'forwards'});
+        else bo.style.opacity=1;
+        if(world.animate) world.animate(
+          [{filter:'blur(0px)'},{filter:'blur(10px)'}],
+          {duration:1960,easing:'linear',fill:'forwards'});
+      });
+      later(4600,function(){ if(state==='ending') toTitle(); });
+    } else if(key==='options'){
+      if(i===0){
+        musicOn=!musicOn; sfx('move');
+        if(!musicOn) stopMusic(); else startMusic();
+        buildMenu('options'); placeHand(menus.options.el.children[0]);
+      } else if(i===1){
+        sfxOn=!sfxOn; if(sfxOn) sfx('move');
+        buildMenu('options'); placeHand(menus.options.el.children[1]);
+      } else { goBack(); }
+    }
+  }
+  function goBack(){
+    sfx('cancel');
+    if(state==='diff'||state==='options') openMenu('main');
+    else if(state==='main') toTitle();
+  }
+
+  function pressStart(){
+    if(state!=='press') return;
+    sfxArmed=true; unlockAudio();
+    /* música entra cheia junto do toque, com o som do PRESS START por cima;
+       quando o menu abre ela abaixa e segue em loop atrás dos cliques */
+    startMusic();
+    sfx('start');
+    clearTimeout(duckTimer);
+    duckTimer=setTimeout(function(){
+      if(musicOn && state!=='press' && state!=='ending')
+        fadeMusic(MUSIC_DUCK,900);
+    },650);
+    /* sem flash no PRESS START: o negativo é só do final */
+    $('lua-press-start').classList.add('gone');
+    $('lua-copyright').classList.add('gone');
+    menus.main.sel=0;
+    state='main';
+    setTimeout(function(){ if(state==='main') openMenu('main'); },200);
+  }
+  function toTitle(){
+    sfxArmed=false;
+    clearEndTimers();
+    clearInterval(fadeTimer);
+    if(pools.crack) pools.crack.forEach(function(el){
+      el.pause(); try{ el.currentTime=0; }catch(e){}
+    });
+    state='press';
+    /* limpa qualquer animação do final e revela o título do preto */
+    if(world.getAnimations) world.getAnimations().forEach(function(a){ a.cancel(); });
+    var bo=$('lua-blackout');
+    var wasBlack=parseFloat(getComputedStyle(bo).opacity)>0.5;
+    if(bo.getAnimations) bo.getAnimations().forEach(function(a){ a.cancel(); });
+    bo.style.opacity=0;
+    if(wasBlack && bo.animate) bo.animate([{opacity:1},{opacity:0}],
+      {duration:450,easing:'ease-out'});
+    $('lua-press-start').classList.remove('gone');
+    $('lua-copyright').classList.remove('gone');
+    hideMenus();
+    clearTimeout(duckTimer);
+    startMusic();
+    requestAnimationFrame(function(){ placeHand($('lua-ps-btn')); });
+  }
+  /* ligar no POWER do console: LED acende, destrava o áudio e roda a
+     intro do vídeo (som de boot exato dele) antes do título:
+     Dreamseeker (branco) -> PostHuman licenciado (preto) -> aviso
+     vermelho silencioso -> PRESS START com música e nuvens.
+     Toque durante a intro pula direto pro título. */
+/* ---------- intro do PH que ele fez (vídeo estilo PS1) ----------
+     Roda inteira com o som dela; no último ~1,15s faz o fading pro
+     menu da lua: nuvens andando, PRESS START e a música subindo.
+     Toque durante a intro não pula. Se o play for barrado, cai no
+     preto com TOQUE PARA INICIAR e um toque tenta de novo. */
+  var introVideo=$('lua-introVideo'), gateEl=$('lua-gate');
+  var introFading=false, introFadeTimer=null, crossTimer=null, gateTimer=null;
+  function dropIntro(){
+    clearInterval(introFadeTimer);
+    if(introVideo.parentNode) introVideo.remove();
+    if(gateEl.parentNode) gateEl.remove();
+  }
+  function hubGateFallback(){
+    if(state!=='intro') return;
+    state='idle';
+    introVideo.muted=false;
+    gateEl.classList.remove('gone');
+    gateEl.classList.add('show');
+  }
+  function beginCrossfade(fast){
+    if(introFading) return;
+    introFading=true;
+    state='press';
+    stage.classList.add('powered');
+    if(fast) introVideo.style.transitionDuration='.35s';
+    introVideo.style.opacity='0';
+    var fadeMs=fast?350:1150, fadeStart=Date.now(), startVol=introVideo.volume;
+    clearInterval(introFadeTimer);
+    introFadeTimer=setInterval(function(){
+      var k=Math.min(1,(Date.now()-fadeStart)/fadeMs);
+      introVideo.volume=Math.max(0,startVol*(1-k));
+      if(k>=1) clearInterval(introFadeTimer);
+    },40);
+    startMusic();
+    if(musicOn && !musicEl.paused) fadeMusic(MUSIC_FULL, fast?700:1600);
+    requestAnimationFrame(function(){ placeHand($('lua-ps-btn')); });
+    crossTimer=setTimeout(dropIntro, fast?450:1750);
+  }
+  function skipToTitle(){
+    if(introFading) return;
+    introFading=true;
+    dropIntro();
+    state='press';
+    stage.classList.add('powered');
+    startMusic();
+    requestAnimationFrame(function(){ placeHand($('lua-ps-btn')); });
+  }
+  function startIntro(){
+    if(state!=='idle') return;
+    state='intro';
+    unlockMusic();
+    introVideo.volume=1;
+    var p;
+    try{ p=introVideo.play(); }catch(e){ hubGateFallback(); return; }
+    if(p && p.catch) p.catch(function(){ hubGateFallback(); });
+  }
+  introVideo.addEventListener('playing',function(){
+    gateEl.classList.add('gone');
+    clearTimeout(gateTimer);
+    gateTimer=setTimeout(function(){ if(gateEl.parentNode) gateEl.remove(); },650);
+  });
+  introVideo.addEventListener('timeupdate',function(){
+    if(state==='intro' && isFinite(introVideo.duration) && introVideo.duration>0 &&
+       introVideo.currentTime>=introVideo.duration-1.15) beginCrossfade(false);
+  });
+  introVideo.addEventListener('ended',function(){
+    if(state==='intro') beginCrossfade(true);
+  });
+  introVideo.addEventListener('error',function(){
+    if(state==='idle' || state==='intro') skipToTitle();
+  });
+  $('lua-ps-btn').addEventListener('pointerdown',function(ev){
+    ev.preventDefault();
+    if(state==='press') pressStart();
+  });
+
+  /* ---------- entrada global: toque único em qualquer lugar ---------- */
+  var dragY=null, dragAcc=0;
+  stage.addEventListener('pointerdown',function(e){
+    dragY=e.clientY; dragAcc=0;
+    if(state==='idle'){ startIntro(); return; }
+    if(state==='intro') return;
+    if(state==='press'){ pressStart(); return; }
+    /* durante o final (flash -> estralo -> blur -> preto -> volta)
+       toque NÃO cancela: o segundo toque natural de escolher
+       matava a sequência no meio. */
+    if(state==='ending') return;
+    if(menus[state] && !(e.target.closest && e.target.closest('.item'))){
+      var sr=stage.getBoundingClientRect();
+      var relY=(e.clientY-sr.top)/sr.height;
+      if((state==='diff'||state==='options') && relY<0.50){ goBack(); return; }
+      var zone=$('lua-menu-zone').getBoundingClientRect();
+      var row=Math.floor((e.clientY-zone.top)/zone.height*3);
+      row=Math.max(0,Math.min(2,row));
+      tapItem(state,row);
+    }
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(dragY===null||!menus[state]) return;
+    dragAcc+=e.clientY-dragY; dragY=e.clientY;
+    var m=menus[state], n=menuLen(state);
+    while(dragAcc>=28){ dragAcc-=28; select(state,(m.sel+1)%n,true); }
+    while(dragAcc<=-28){ dragAcc+=28; select(state,(m.sel-1+n)%n,true); }
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    stage.addEventListener(ev,function(){ dragY=null; dragAcc=0; });
+  });
+  document.addEventListener('keydown',function(e){
+    if (window.__hubRoute !== 'lua') return;
+    var k=e.key;
+    if(state==='idle'&&(k==='Enter'||k===' ')){ startIntro(); e.preventDefault(); return; }
+    if(state==='intro'){ e.preventDefault(); return; }
+    if(state==='press'&&(k==='Enter'||k===' ')){ pressStart(); e.preventDefault(); return; }
+    if(state==='ending'&&(k==='Enter'||k===' ')){ e.preventDefault(); return; }
+    if(menus[state]){
+      var m=menus[state], n=menuLen(state);
+      if(k==='ArrowDown'||k==='s'){ startMusic(); select(state,(m.sel+1)%n,true); e.preventDefault(); }
+      else if(k==='ArrowUp'||k==='w'){ startMusic(); select(state,(m.sel-1+n)%n,true); e.preventDefault(); }
+      else if(k==='Enter'||k===' '||k==='z'){ startMusic(); chooseItem(state,m.sel); e.preventDefault(); }
+      else if(k==='Escape'||k==='x'||k==='Backspace'){ goBack(); e.preventDefault(); }
+    }
+  });
+  window.addEventListener('resize',function(){
+    if(state==='press') placeHand($('lua-ps-btn'));
+    else if(menus[state]) placeHand(menus[state].el.children[menus[state].sel]);
+  });
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){
+    if(state==='press') placeHand($('lua-ps-btn'));
+    else if(menus[state]) placeHand(menus[state].el.children[menus[state].sel]);
+  });
+
+  /* ---------- hub: armar no toque da seleção, revelar com som ---------- */
+  window.__hubMods = window.__hubMods || {};
+  window.__hubMods.lua = {
+    canStepBack: function () {
+      return state === 'diff' || state === 'options' ||
+             state === 'main' || state === 'ending';
+    },
+    stepBack: function () {
+      if (state === 'diff' || state === 'options' || state === 'main') {
+        goBack();
+        return true;
+      }
+      if (state === 'ending') { toTitle(); return true; }
+      return false;
+    },
+    arm: function () {
+      if (!introVideo.parentNode) stage.appendChild(introVideo);
+      if (!gateEl.parentNode) stage.appendChild(gateEl);
+      introVideo.muted = true;
+      startIntro();
+    },
+    enter: function () {
+      introVideo.muted = false; introVideo.volume = 1;
+      if (state === 'intro' && introVideo.paused) {
+        var p = null;
+        try { p = introVideo.play(); } catch (e) { hubGateFallback(); }
+        if (p && p.catch) p.catch(function () { hubGateFallback(); });
+      }
+    },
+    reset: function () {
+      clearEndTimers(); clearInterval(fadeTimer); clearInterval(introFadeTimer);
+      clearTimeout(duckTimer); clearTimeout(crossTimer); clearTimeout(gateTimer);
+      introFading = false; state = 'idle'; sfxArmed = false;
+      introVideo.pause();
+      try { introVideo.currentTime = 0; } catch (e) {}
+      introVideo.muted = false; introVideo.volume = 1;
+      introVideo.style.opacity = '1'; introVideo.style.transitionDuration = '';
+      gateEl.classList.remove('gone', 'show');
+      if (!introVideo.parentNode) stage.appendChild(introVideo);
+      if (!gateEl.parentNode) stage.appendChild(gateEl);
+      if (!musicEl.paused) musicEl.pause();
+      musicEl.volume = 0;
+      Object.keys(pools).forEach(function (n) {
+        pools[n].forEach(function (el) { el.pause(); el._sfxBusy = false; });
+      });
+      stage.classList.remove('powered');
+      $('lua-press-start').classList.remove('gone');
+      $('lua-copyright').classList.remove('gone');
+      hideMenus();
+      hand.classList.remove('on');
+      if (world.getAnimations) world.getAnimations().forEach(function (a) { a.cancel(); });
+      var bo = $('lua-blackout');
+      if (bo.getAnimations) bo.getAnimations().forEach(function (a) { a.cancel(); });
+      bo.style.opacity = 0;
+      menus.main.sel = 0; menus.diff.sel = 1; menus.options.sel = 0;
+    }
+  };
+
+})();
+
+</script>
+<script>
+
+(function(){
+  var video = document.getElementById('dvd-intro-video');
+  var hint = document.getElementById('dvd-tap-hint');
+
+  /* estado: idle | intro | press | main | diff | options | ending */
+  var state = 'idle';
+  var soundOn = true, shakeOn = true;
+  var endTimers = [], noSaveTimer = null, fadeTimer = null, duckTimer = null;
+  var finishTimer = null, watchEpoch = 0;
+  function later(ms, fn){ endTimers.push(setTimeout(fn, ms)); }
+  function clearEndTimers(){ endTimers.forEach(clearTimeout); endTimers = []; }
+
+  /* tempos medidos no vídeo original (33,5s no total) */
+  var PRELOAD_AT = 23.5;  /* pré-carrega menu/música fora do DOM */
+  var WATCH_AT   = 30.0;  /* relógio fino só no trecho final */
+  var MOUNT_AT   = 31.55; /* preto pós-aviso: menu entra em fade in e o
+                             vídeo some antes do título dele aparecer */
+  var HANDOFF_AT = 32.97; /* a frase do tema começa aqui: o loop assume */
+  var REMOVE_AT  = 33.42; /* vídeo sai do DOM, decoder liberado */
+
+  /* ---------- elementos do menu: nascem só no fim da intro ---------- */
+  var stage = null, world = null, hand = null, blackout = null;
+  var pressStartEl = null, psBtn = null, copyrightEl = null;
+  var menus = {
+    main:    { el:null, items:['NEW GAME','CONTINUE GAME','OPTIONS'], sel:0 },
+    diff:    { el:null, items:['EASY','NORMAL','EXTREME'], sel:1 },
+    options: { el:null, items:[], sel:0 }
+  };
+  function optLabels(){
+    return ['SOUND ' + (soundOn ? 'ON' : 'OFF'),
+            'SCREEN SHAKE ' + (shakeOn ? 'ON' : 'OFF'),
+            'BACK'];
+  }
+
+  /* ---------- áudio do menu (criado fora do DOM, perto do fim) ---------- */
+  var MUSIC_FULL = .9, MUSIC_DUCK = .4;
+  var SFX_FILES = { move:'assets/move.m4a', decide:'assets/decide.m4a',
+                    start:'assets/start.m4a', cancel:'assets/cancel.m4a',
+                    crack:'assets/crack.m4a' };
+  var MENU_IMAGES = ['assets/sky-bg.jpg','assets/cloud-far.webp','assets/cloud-mid.webp',
+                     'assets/cloud-low.webp','assets/cloud-front.webp',
+                     'assets/logo.webp','assets/hand.webp'];
+  var musicEl = null, pools = {}, poolIdx = {}, poolsUnlocked = false;
+  var sfxArmed = false; /* barulhinho só depois do toque no PRESS START */
+  var menuImgs = {}, stageBuilt = false;
+  var preloadStarted = false, menuMounted = false, handoffDone = false;
+  var watchStarted = false, videoRemoved = false, rafId = 0;
+
+  function playEl(el){
+    try { var p = el.play(); if (p && p.catch) p.catch(function(){}); return p; }
+    catch(e){ return null; }
+  }
+  function ensureMusic(){
+    if (!musicEl){
+      musicEl = new Audio('assets/menu-theme.m4a');
+      musicEl.loop = true; musicEl.preload = 'auto'; musicEl.volume = 0;
+      musicEl.load();
+    }
+    return musicEl;
+  }
+  function ensurePools(){
+    Object.keys(SFX_FILES).forEach(function(name){
+      if (pools[name]) return;
+      pools[name] = []; poolIdx[name] = 0;
+      for (var i = 0; i < 3; i++){
+        var a = new Audio(SFX_FILES[name]);
+        a.preload = 'auto'; a.volume = 1; a.load();
+        a.addEventListener('ended', function(){ this._sfxBusy = false; });
+        pools[name].push(a);
+      }
+    });
+  }
+  /* Pré-carrega as imagens JÁ nos elementos que vão pro menu e
+     decodifica uma de cada vez; quando terminam, a cena inteira é
+     montada fora do DOM. Assim, na hora da transição, montar o
+     menu é só encaixar a cena pronta — sem decodificar imagem
+     grande nem construir DOM competindo com o vídeo 4K, que era
+     a travada na passagem pro menu. */
+  function preloadMenuAssets(){
+    if (preloadStarted) return;
+    preloadStarted = true;
+    ensureMusic();
+    ensurePools();
+    var chain = Promise.resolve();
+    MENU_IMAGES.concat(['assets/cloud-far.webp#2','assets/cloud-mid.webp#2',
+                        'assets/cloud-low.webp#2','assets/cloud-front.webp#2'])
+      .forEach(function(key){
+        var img = makeImg(key.replace('#2',''));
+        menuImgs[key] = img;
+        chain = chain.then(function(){
+          return img.decode ? img.decode().catch(function(){}) : null;
+        });
+      });
+    chain.then(function(){ buildStage(); });
+  }
+  function fadeMusic(to, ms, done){
+    if (!musicEl) return;
+    clearInterval(fadeTimer);
+    var from = musicEl.volume, t0 = Date.now();
+    fadeTimer = setInterval(function(){
+      var k = Math.min(1, (Date.now() - t0) / ms);
+      musicEl.volume = from + (to - from) * k;
+      if (k >= 1){ clearInterval(fadeTimer); if (done) done(); }
+    }, 30);
+  }
+  function musicLevel(){ return state === 'press' ? MUSIC_FULL : MUSIC_DUCK; }
+  function startMusic(fadeMs){
+    if (!soundOn || state === 'ending') return;
+    ensureMusic();
+    if (musicEl.paused){
+      musicEl.volume = 0;
+      playEl(musicEl);
+      fadeMusic(musicLevel(), fadeMs || 700);
+    } else if (Math.abs(musicEl.volume - musicLevel()) > .25){
+      fadeMusic(musicLevel(), fadeMs || 700);
+    }
+  }
+  function stopMusic(){
+    clearTimeout(duckTimer);
+    if (!musicEl || musicEl.paused) return;
+    fadeMusic(0, 500, function(){ musicEl.pause(); });
+  }
+  /* Destrava os barulhinhos dentro de um gesto: play em volume 0 e
+     pausa só quando o play confirma. Antes era play + pausa na
+     mesma hora e no volume máximo — no iPhone essa pausa imediata
+     é ignorada e os 15 barulhinhos tocavam de verdade, como se
+     estivesse mexendo no menu sem tocar em nada. Mudo e com a
+     pausa no promise, o destrave é inaudível sempre. */
+  function unlockPools(){
+    if (poolsUnlocked) return;
+    poolsUnlocked = true;
+    ensurePools();
+    Object.keys(pools).forEach(function(name){
+      pools[name].forEach(function(el){
+        if (!el.paused || el._sfxBusy) return;
+        el.volume = 0;
+        var p = playEl(el);
+        var stop = function(){
+          if (el._sfxBusy) return; /* virou som de verdade: não pausa */
+          if (!el.paused) el.pause();
+          try { el.currentTime = 0; } catch(e){}
+          el.volume = 1;
+        };
+        if (p && p.then) p.then(stop).catch(function(){ el.volume = 1; });
+        else stop();
+      });
+    });
+  }
+  function unlockAudio(){
+    preloadMenuAssets();
+    unlockPools();
+  }
+  /* A música precisa nascer destravada no toque que começa a intro:
+     se o primeiro play dela for só no encaixe aos 32,97s, fora de
+     qualquer gesto, o iPhone barra e o título fica mudo. Aqui ela
+     toca em silêncio (volume 0) e pausa na hora, já no zero e com
+     o arquivo baixando em segundo plano durante a intro — no
+     encaixe, o play fora de gesto é aceito e a frase entra com som.
+     Só áudio: as imagens do menu continuam pro pré-carregamento
+     perto do fim, pra nada competir com o vídeo no começo. */
+  var musicUnlocked = false;
+  function unlockMusic(){
+    if (musicUnlocked) return;
+    musicUnlocked = true;
+    ensureMusic();
+    musicEl.volume = 0;
+    var p = playEl(musicEl);
+    var stop = function(){
+      if (handoffDone || !musicEl) return;
+      if (!musicEl.paused) musicEl.pause();
+      try { musicEl.currentTime = 0; } catch(e){}
+    };
+    if (p && p.then) p.then(stop).catch(function(){ musicUnlocked = false; });
+    else stop();
+  }
+  /* No toque inicial, SÓ a música é destravada. Destravar também os
+     barulhinhos aqui disparava play+pause em 15 elementos de áudio
+     no mesmo instante em que o vídeo 4K começava: no iPhone isso
+     competia com a decodificação da intro e o começo travava/
+     estranhava. Os barulhinhos só são necessários depois do PRESS
+     START, que é outro gesto — lá o destrave acontece sem competir
+     com vídeo nenhum (unlockAudio no pressStart). */
+  function unlockAudioInGesture(){
+    unlockMusic();
+  }
+  function sfx(name){
+    if (!sfxArmed || !soundOn || !pools[name]) return;
+    var el = pools[name][poolIdx[name] % pools[name].length];
+    poolIdx[name]++;
+    if (!el.ended && el.currentTime > 0.01){ try { el.currentTime = 0; } catch(e){} }
+    el._sfxBusy = true;
+    el.volume = 1;
+    playEl(el);
+  }
+  function invertFlash(){
+    if (world && world.animate) world.animate(
+      [{filter:'invert(1)'},{filter:'invert(0)'}],
+      {duration:210, easing:'linear'});
+  }
+
+  /* ---------- montagem da cena do menu ---------- */
+  function make(tag, className, id){
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (id) el.id = id;
+    return el;
+  }
+  function makeImg(src, alt){
+    var img = make('img');
+    img.src = src; img.alt = alt || '';
+    return img;
+  }
+  function menuImg(key, alt){
+    var img = menuImgs[key] || makeImg(key.replace('#2',''));
+    if (alt) img.alt = alt;
+    return img;
+  }
+  /* monta a cena fora do DOM (chamada no pré-carregamento, com as
+     imagens já decodificadas nos próprios elementos) */
+  function buildStage(){
+    if (stageBuilt) return;
+    stageBuilt = true;
+
+    stage = make('div', '', 'dvd-stage');
+    world = make('div', '', 'dvd-world');
+
+    var sky = menuImg('assets/sky-bg.jpg'); sky.id = 'dvd-sky';
+    world.appendChild(sky);
+    [['clouds c-far','assets/cloud-far.webp'],
+     ['clouds c-mid','assets/cloud-mid.webp'],
+     ['clouds c-low','assets/cloud-low.webp'],
+     ['clouds c-front','assets/cloud-front.webp']].forEach(function(pair){
+      var layer = make('div', pair[0]);
+      layer.appendChild(menuImg(pair[1]));
+      layer.appendChild(menuImg(pair[1] + '#2'));
+      world.appendChild(layer);
+    });
+    var logo = menuImg('assets/logo.webp', 'Post Human NeXGen'); logo.id = 'dvd-logo';
+    world.appendChild(logo);
+
+    var zone = make('div', '', 'dvd-menu-zone');
+    hand = make('div', '', 'dvd-hand');
+    hand.appendChild(menuImg('assets/hand.webp'));
+    zone.appendChild(hand);
+
+    pressStartEl = make('div', '', 'dvd-press-start');
+    psBtn = make('button', 'item', 'dvd-ps-btn');
+    psBtn.type = 'button';
+    psBtn.textContent = 'PRESS START';
+    psBtn.addEventListener('pointerdown', function(ev){
+      ev.preventDefault();
+      if (state === 'press') pressStart();
+    });
+    pressStartEl.appendChild(psBtn);
+    zone.appendChild(pressStartEl);
+
+    menus.main.el = make('nav', 'menu-list', 'dvd-main-menu');
+    menus.diff.el = make('nav', 'menu-list', 'dvd-diff-menu');
+    menus.options.el = make('nav', 'menu-list', 'dvd-opt-menu');
+    zone.appendChild(menus.main.el);
+    zone.appendChild(menus.diff.el);
+    zone.appendChild(menus.options.el);
+    world.appendChild(zone);
+
+    copyrightEl = make('div', '', 'dvd-copyright');
+    copyrightEl.innerHTML = '© 2024&nbsp; BRING ME THE HORIZON. ALL RIGHTS RESERVED.<br>' +
+      'ABOUT ME FLAMES THE PENTAGRAM, WITHIN ME FLAMES THE SIX RAYED STAR.';
+    world.appendChild(copyrightEl);
+
+    stage.appendChild(world);
+    blackout = make('div', '', 'dvd-blackout');
+    stage.appendChild(blackout);
+  }
+  /* na transição, só encaixa a cena pronta e faz o fade in */
+  function mountMenu(){
+    if (menuMounted) return;
+    menuMounted = true;
+    preloadMenuAssets();
+    buildStage();
+
+    video.parentNode.insertBefore(stage, video);
+    if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
+
+    requestAnimationFrame(function(){
+      stage.classList.add('live');
+      video.classList.add('fading');
+      placeHand(psBtn);
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){
+      if (state === 'press') placeHand(psBtn);
+      else if (menus[state] && menus[state].el)
+        placeHand(menus[state].el.children[menus[state].sel]);
+    });
+  }
+
+  /* ---------- intro: um toque = play com som, e só isso ---------- */
+  function startIntro(){
+    state = 'intro';
+    hint.classList.add('gone'); hint.classList.remove('show');
+    video.volume = 1;
+    var p;
+    try { p = video.play(); } catch(e){ p = null; }
+    /* ainda dentro do mesmo toque: destrava só a música, pro
+       encaixe do final não ser barrado fora de gesto */
+    unlockAudioInGesture();
+    if (p && p.catch) p.catch(function(){
+      /* play barrado: volta pra espera em preto; o próximo toque tenta
+         de novo. Nunca finge que está tocando. */
+      if (state === 'intro' && video.paused && video.currentTime < 0.05){
+        state = 'idle';
+        video.classList.remove('on');
+        hint.classList.remove('gone'); hint.classList.add('show');
+      }
+    });
+  }
+  video.addEventListener('playing', function(){
+    if (state === 'intro') video.classList.add('on');
+  });
+  video.addEventListener('timeupdate', function(){
+    if (state !== 'intro') return;
+    var t = video.currentTime;
+    if (t >= PRELOAD_AT) preloadMenuAssets();
+    if (t >= WATCH_AT) startWatch();
+    if (t >= MOUNT_AT) mountMenu();
+    if (t >= HANDOFF_AT) musicHandoff();
+  });
+  function startWatch(){
+    if (watchStarted) return;
+    watchStarted = true;
+    var ep = watchEpoch;
+    var tick = function(){
+      if (ep !== watchEpoch || videoRemoved || state === 'idle') return;
+      var t = video.currentTime;
+      if (t >= MOUNT_AT) mountMenu();
+      if (t >= HANDOFF_AT) musicHandoff();
+      if (t >= REMOVE_AT){ finishVideo(); return; }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+  /* entrega da música: o loop do tema entra alinhado na frase aos
+     32,97s e o áudio do vídeo sai — a frase continua no menu. */
+  function musicHandoff(){
+    if (handoffDone || state !== 'intro') return;
+    handoffDone = true;
+    mountMenu();
+    state = 'press';
+    if (soundOn){
+      ensureMusic();
+      /* já está no zero: não pede seek, pra frase entrar sem atraso */
+      if (musicEl.currentTime > 0.01){ try { musicEl.currentTime = 0; } catch(e){} }
+      musicEl.volume = MUSIC_FULL;
+      var p = playEl(musicEl);
+      var fadeVideoAudio = function(){
+        var from = video.volume, t0 = Date.now();
+        var iv = setInterval(function(){
+          var k = Math.min(1, (Date.now() - t0) / 140);
+          video.volume = from * (1 - k);
+          if (k >= 1) clearInterval(iv);
+        }, 20);
+      };
+      if (p && p.then) p.then(fadeVideoAudio).catch(function(){
+        /* se o navegador barrar o loop, o áudio do vídeo segue até o
+           fim natural e o PRESS START religa a música no gesto */
+      });
+      else fadeVideoAudio();
+    }
+    requestAnimationFrame(function(){ placeHand(psBtn); });
+  }
+  function finishVideo(){
+    if (videoRemoved) return;
+    videoRemoved = true;
+    cancelAnimationFrame(rafId);
+    try { video.pause(); } catch(e){}
+    if (video.parentNode) video.parentNode.removeChild(video);
+    /* segunda chance do loop, já sem o vídeo competindo */
+    if (state === 'press' && soundOn && musicEl && musicEl.paused){
+      musicEl.volume = MUSIC_FULL;
+      playEl(musicEl);
+      setTimeout(function(){
+        if (state === 'press' && soundOn && musicEl && musicEl.paused){
+          musicEl.volume = MUSIC_FULL;
+          playEl(musicEl);
+        }
+      }, 700);
+    }
+  }
+  video.addEventListener('ended', function(){
+    if (state === 'intro'){ mountMenu(); musicHandoff(); }
+    clearTimeout(finishTimer);
+    finishTimer = setTimeout(finishVideo, 650);
+  });
+  video.addEventListener('error', function(){
+    if (state !== 'intro' || menuMounted) return;
+    state = 'idle';
+    video.classList.remove('on');
+    if (hint){ hint.classList.remove('gone'); hint.classList.add('show'); }
+    video.load();
+  }, true);
+
+  /* ---------- menus ---------- */
+  function buildMenu(key){
+    var m = menus[key];
+    var labels = key === 'options' ? optLabels() : m.items;
+    m.el.innerHTML = '';
+    labels.forEach(function(label, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'item' + (i === m.sel ? ' sel' : '');
+      b.textContent = label;
+      b.addEventListener('pointerdown', function(ev){
+        ev.preventDefault();
+        tapItem(key, i);
+      });
+      b.addEventListener('mouseenter', function(){
+        if (state === key && m.sel !== i) select(key, i, true);
+      });
+      m.el.appendChild(b);
+    });
+  }
+  function hideMenus(){
+    Object.keys(menus).forEach(function(k){
+      if (menus[k].el) menus[k].el.classList.remove('on');
+    });
+  }
+  function openMenu(key){
+    state = key; hideMenus();
+    buildMenu(key);
+    menus[key].el.classList.add('on');
+    requestAnimationFrame(function(){
+      placeHand(menus[key].el.children[menus[key].sel]);
+    });
+  }
+  function placeHand(itemEl){
+    if (!itemEl || !hand || !stage) return;
+    var zone = document.getElementById('dvd-menu-zone').getBoundingClientRect();
+    var r = itemEl.getBoundingClientRect();
+    var textLeft = r.left + r.width / 2;
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(itemEl);
+      var tr = range.getBoundingClientRect();
+      if (tr.width > 0) textLeft = tr.left;
+    } catch(e){}
+    var isPress = itemEl.id === 'dvd-ps-btn';
+    var handW = zone.width * (isPress ? 0.095 : 0.07), handH = handW * 320 / 696;
+    hand.style.width = handW + 'px';
+    var x = (textLeft - zone.left) - zone.width * 0.02 - handW;
+    var y = (r.top - zone.top) + r.height / 2 + zone.height * 0.06 - handH / 2;
+    hand.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    hand.classList.add('on');
+  }
+  function select(key, i, sound){
+    var m = menus[key]; m.sel = i;
+    Array.prototype.forEach.call(m.el.children, function(c, j){
+      c.classList.toggle('sel', j === i);
+    });
+    placeHand(m.el.children[i]);
+    if (sound) sfx('move');
+  }
+  function tapItem(key, i){
+    if (state !== key) return;
+    startMusic();
+    if (menus[key].sel !== i){
+      select(key, i, true);
+      setTimeout(function(){
+        if (state === key && menus[key].sel === i) chooseItem(key, i);
+      }, 80);
+    } else chooseItem(key, i);
+  }
+  function chooseItem(key, i){
+    if (key === 'main'){
+      if (i === 0){ sfx('decide'); openMenu('diff'); }
+      else if (i === 1){
+        sfx('cancel');
+        var el = menus.main.el.children[1];
+        el.textContent = 'NO SAVE DATA';
+        el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+        placeHand(el);
+        clearTimeout(noSaveTimer);
+        noSaveTimer = setTimeout(function(){
+          if (state === 'main'){ el.textContent = 'CONTINUE GAME'; placeHand(el); }
+        }, 1500);
+      }
+      else { sfx('decide'); openMenu('options'); }
+    } else if (key === 'diff'){
+      /* efeito clássico: negativo dissolvendo, estralo, segura,
+         blur escurecendo até o preto e volta pro PRESS START */
+      state = 'ending';
+      sfx('decide');
+      clearEndTimers();
+      later(140, function(){ if (state === 'ending') invertFlash(); });
+      later(360, function(){
+        if (state !== 'ending') return;
+        sfx('crack');
+        if (shakeOn && world.animate) world.animate(
+          [{transform:'translate(0,0)'},{transform:'translate(5px,-3px)'},
+           {transform:'translate(-4px,2px)'},{transform:'translate(2px,1px)'},
+           {transform:'translate(0,0)'}],
+          {duration:320, easing:'ease-out'});
+      });
+      clearTimeout(duckTimer);
+      later(360, function(){
+        if (state === 'ending' && musicEl && !musicEl.paused)
+          fadeMusic(0, 3000, function(){ musicEl.pause(); });
+      });
+      later(1350, function(){
+        if (state !== 'ending') return;
+        if (blackout.animate) blackout.animate([{opacity:0},{opacity:1}],
+          {duration:1960, easing:'linear', fill:'forwards'});
+        else blackout.style.opacity = 1;
+        if (world.animate) world.animate(
+          [{filter:'blur(0px)'},{filter:'blur(10px)'}],
+          {duration:1960, easing:'linear', fill:'forwards'});
+      });
+      later(4600, function(){ if (state === 'ending') toTitle(); });
+    } else if (key === 'options'){
+      if (i === 0){
+        soundOn = !soundOn;
+        if (!soundOn) stopMusic(); else { sfx('move'); startMusic(); }
+        buildMenu('options'); placeHand(menus.options.el.children[0]);
+      } else if (i === 1){
+        shakeOn = !shakeOn; sfx('move');
+        buildMenu('options'); placeHand(menus.options.el.children[1]);
+      } else goBack();
+    }
+  }
+  function goBack(){
+    sfx('cancel');
+    if (state === 'diff' || state === 'options') openMenu('main');
+    else if (state === 'main') toTitle();
+  }
+  function pressStart(){
+    if (state !== 'press') return;
+    sfxArmed = true; /* a partir deste toque, barulhinho pode tocar */
+    unlockAudio();
+    startMusic();
+    sfx('start');
+    clearTimeout(duckTimer);
+    duckTimer = setTimeout(function(){
+      if (soundOn && state !== 'press' && state !== 'ending')
+        fadeMusic(MUSIC_DUCK, 900);
+    }, 650);
+    pressStartEl.classList.add('gone');
+    copyrightEl.classList.add('gone');
+    menus.main.sel = 0;
+    state = 'main';
+    setTimeout(function(){ if (state === 'main') openMenu('main'); }, 200);
+  }
+  function toTitle(){
+    clearEndTimers();
+    clearInterval(fadeTimer);
+    if (pools.crack) pools.crack.forEach(function(el){
+      el.pause(); el._sfxBusy = false; try { el.currentTime = 0; } catch(e){}
+    });
+    sfxArmed = false; /* no título, nenhum barulhinho sem toque */
+    state = 'press';
+    if (world.getAnimations) world.getAnimations().forEach(function(a){ a.cancel(); });
+    var wasBlack = parseFloat(getComputedStyle(blackout).opacity) > 0.5;
+    if (blackout.getAnimations) blackout.getAnimations().forEach(function(a){ a.cancel(); });
+    blackout.style.opacity = 0;
+    if (wasBlack && blackout.animate) blackout.animate([{opacity:1},{opacity:0}],
+      {duration:450, easing:'ease-out'});
+    pressStartEl.classList.remove('gone');
+    copyrightEl.classList.remove('gone');
+    hideMenus();
+    clearTimeout(duckTimer);
+    if (soundOn && musicEl && musicEl.paused){
+      try { musicEl.currentTime = 0; } catch(e){}
+      musicEl.volume = 0; playEl(musicEl); fadeMusic(MUSIC_FULL, 900);
+    } else startMusic(900);
+    requestAnimationFrame(function(){ placeHand(psBtn); });
+  }
+
+  /* ---------- entrada: toque único em qualquer lugar ---------- */
+  var dragY = null, dragAcc = 0;
+  document.addEventListener('pointerdown', function(e){
+    if (window.__hubRoute !== 'dvd') return;
+    if (state === 'idle'){ startIntro(); return; }
+    if (state === 'intro') return; /* durante a intro, toque não faz nada */
+    if (state === 'press'){ pressStart(); return; }
+    if (state === 'ending') return;
+    if (menus[state] && menus[state].el){
+      dragY = e.clientY; dragAcc = 0;
+      if (!(e.target.closest && e.target.closest('.item'))){
+        var sr = stage.getBoundingClientRect();
+        var relY = (e.clientY - sr.top) / sr.height;
+        if ((state === 'diff' || state === 'options') && relY < 0.50){ goBack(); return; }
+        var zone = document.getElementById('dvd-menu-zone').getBoundingClientRect();
+        var row = Math.floor((e.clientY - zone.top) / zone.height * 3);
+        row = Math.max(0, Math.min(2, row));
+        tapItem(state, row);
+      }
+    }
+  });
+  document.addEventListener('pointermove', function(e){
+    if (window.__hubRoute !== 'dvd') return;
+    if (dragY === null || !menus[state] || !menus[state].el) return;
+    dragAcc += e.clientY - dragY; dragY = e.clientY;
+    var m = menus[state], n = 3;
+    while (dragAcc >= 28){ dragAcc -= 28; select(state, (m.sel + 1) % n, true); }
+    while (dragAcc <= -28){ dragAcc += 28; select(state, (m.sel - 1 + n) % n, true); }
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    document.addEventListener(ev, function(){ if (window.__hubRoute !== 'dvd') return; dragY = null; dragAcc = 0; });
+  });
+  document.addEventListener('keydown', function(e){
+    if (window.__hubRoute !== 'dvd') return;
+    var k = e.key;
+    if (state === 'idle' && (k === 'Enter' || k === ' ')){ startIntro(); e.preventDefault(); return; }
+    if (state === 'intro'){ if (k === 'Enter' || k === ' ') e.preventDefault(); return; }
+    if (state === 'press' && (k === 'Enter' || k === ' ')){ pressStart(); e.preventDefault(); return; }
+    if (state === 'ending'){ if (k === 'Enter' || k === ' ') e.preventDefault(); return; }
+    if (menus[state] && menus[state].el){
+      var m = menus[state], n = 3;
+      if (k === 'ArrowDown' || k === 's'){ startMusic(); select(state, (m.sel + 1) % n, true); e.preventDefault(); }
+      else if (k === 'ArrowUp' || k === 'w'){ startMusic(); select(state, (m.sel - 1 + n) % n, true); e.preventDefault(); }
+      else if (k === 'Enter' || k === ' ' || k === 'z'){ startMusic(); chooseItem(state, m.sel); e.preventDefault(); }
+      else if (k === 'Escape' || k === 'x' || k === 'Backspace'){ goBack(); e.preventDefault(); }
+    }
+  });
+  window.addEventListener('resize', function(){
+    if (window.__hubRoute !== 'dvd') return;
+    if (state === 'press') placeHand(psBtn);
+    else if (menus[state] && menus[state].el)
+      placeHand(menus[state].el.children[menus[state].sel]);
+  });
+
+  /* ---------- hub: armar no toque da seleção, revelar com som ---------- */
+  window.__hubMods = window.__hubMods || {};
+  window.__hubMods.dvd = {
+    canStepBack: function () {
+      return state === 'diff' || state === 'options' ||
+             state === 'main' || state === 'ending';
+    },
+    stepBack: function () {
+      if (state === 'diff' || state === 'options' || state === 'main') {
+        goBack();
+        return true;
+      }
+      if (state === 'ending') { toTitle(); return true; }
+      return false;
+    },
+    arm: function () {
+      var route = document.getElementById('hub-dvd');
+      if (hint && !hint.parentNode) route.appendChild(hint);
+      if (!video.parentNode) route.appendChild(video);
+      video.muted = true;
+      if (state === 'idle') startIntro();
+    },
+    enter: function () {
+      video.muted = false; video.volume = 1;
+      if (state === 'intro' && video.paused) {
+        var p = null;
+        try { p = video.play(); } catch (e) { p = null; }
+        if (p && p.catch) p.catch(function () {
+          if (state === 'intro' && video.paused && video.currentTime < 0.05) {
+            state = 'idle';
+            video.classList.remove('on');
+            if (hint) { hint.classList.remove('gone'); hint.classList.add('show'); }
+          }
+        });
+      }
+    },
+    reset: function () {
+      clearEndTimers(); clearInterval(fadeTimer);
+      clearTimeout(duckTimer); clearTimeout(noSaveTimer);
+      clearTimeout(finishTimer); watchEpoch++;
+      cancelAnimationFrame(rafId);
+      state = 'idle'; sfxArmed = false;
+      handoffDone = false; watchStarted = false; videoRemoved = false;
+      menuMounted = false;
+      try { video.pause(); } catch (e) {}
+      try { video.currentTime = 0; } catch (e) {}
+      video.muted = false; video.volume = 1;
+      video.classList.remove('on', 'fading');
+      if (musicEl) { musicEl.pause(); musicEl.volume = 0; }
+      Object.keys(pools).forEach(function (n) {
+        pools[n].forEach(function (el) { el.pause(); el._sfxBusy = false; });
+      });
+      if (stage) {
+        stage.classList.remove('live');
+        if (stage.parentNode) stage.parentNode.removeChild(stage);
+      }
+      if (pressStartEl) pressStartEl.classList.remove('gone');
+      if (copyrightEl) copyrightEl.classList.remove('gone');
+      if (menus.main.el) hideMenus();
+      if (world && world.getAnimations)
+        world.getAnimations().forEach(function (a) { a.cancel(); });
+      if (blackout) {
+        if (blackout.getAnimations)
+          blackout.getAnimations().forEach(function (a) { a.cancel(); });
+        blackout.style.opacity = 0;
+      }
+      menus.main.sel = 0; menus.diff.sel = 1; menus.options.sel = 0;
+      var route = document.getElementById('hub-dvd');
+      if (hint) { hint.classList.remove('gone', 'show'); route.appendChild(hint); }
+      route.appendChild(video);
+    }
+  };
+
+})();
+
+</script>
+<script>
+
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var home = $('hub-home'), select = $('hub-select'),
+      black = $('hub-black'), edge = $('hub-edge');
+  var busy = false, backQueue = 0;
+  window.__hubRoute = 'home';
+  var powerClick = new Audio('assets/power-click.m4a');
+  powerClick.preload = 'auto'; powerClick.load();
+
+  /* cena 1170x2532, coordenadas medidas nela: POWER x .291 y .642,
+     LED x .347 y .7175 — mesmo mapeamento aprovado do PH-Game */
+  var SCENE = { w: 1170, h: 2532,
+    btn: { x: .291, y: .642, w: .122, h: .0375 },
+    led: { x: .347, y: .7175, w: .024, h: .006 } };
+  function placeHome() {
+    var W = home.clientWidth, H = home.clientHeight;
+    if (!W || !H) return;
+    var s = Math.max(W / SCENE.w, H / SCENE.h);
+    var dw = SCENE.w * s, dh = SCENE.h * s;
+    var ox = (W - dw) / 2;
+    var oy = H * .58 - .60 * dh;
+    oy = Math.max(H - dh, Math.min(0, oy));
+    var img = $('hub-console-img');
+    img.style.width = dw + 'px'; img.style.height = dh + 'px';
+    img.style.left = ox + 'px'; img.style.top = oy + 'px';
+    var b = SCENE.btn, bw = b.w * dw, bh = b.h * dh;
+    var btn = $('hub-power-btn');
+    var hitW = Math.max(bw * 1.6, 64), hitH = Math.max(bh * 2.1, 64);
+    btn.style.width = hitW + 'px'; btn.style.height = hitH + 'px';
+    btn.style.left = (ox + b.x * dw - hitW / 2) + 'px';
+    btn.style.top = (oy + b.y * dh - hitH / 2) + 'px';
+    var face = $('hub-power-face');
+    face.style.width = bw + 'px'; face.style.height = bh + 'px';
+    var l = SCENE.led, led = $('hub-led');
+    led.style.width = Math.max(l.w * dw, 10) + 'px';
+    led.style.height = Math.max(l.h * dh, 3) + 'px';
+    led.style.left = (ox + l.x * dw) + 'px';
+    led.style.top = (oy + l.y * dh) + 'px';
+  }
+  /* seleção: imagem inteira contida no preto (símbolos nunca cortam)
+     e os 4 quadrantes acompanhando o retângulo dela */
+  function placeSelect() {
+    var W = select.clientWidth, H = select.clientHeight;
+    if (!W || !H) return;
+    var s = Math.min(W / SCENE.w, H / SCENE.h);
+    var dw = SCENE.w * s, dh = SCENE.h * s;
+    var ox = (W - dw) / 2, oy = (H - dh) / 2;
+    var img = $('hub-select-img');
+    img.style.width = dw + 'px'; img.style.height = dh + 'px';
+    img.style.left = ox + 'px'; img.style.top = oy + 'px';
+    [['hub-quad-bad', 0, 0], ['hub-quad-sig', 1, 0],
+     ['hub-quad-lua', 0, 1], ['hub-quad-dvd', 1, 1]].forEach(function (q) {
+      var el = $(q[0]);
+      el.style.left = (ox + q[1] * dw / 2) + 'px';
+      el.style.top = (oy + q[2] * dh / 2) + 'px';
+      el.style.width = (dw / 2) + 'px';
+      el.style.height = (dh / 2) + 'px';
+    });
+  }
+  function placeAll() { placeHome(); placeSelect(); }
+  placeAll();
+  requestAnimationFrame(placeAll);
+  window.addEventListener('load', placeAll);
+  window.addEventListener('resize', placeAll);
+  window.addEventListener('orientationchange', function () { setTimeout(placeAll, 60); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', placeAll);
+  ['hub-console-img', 'hub-select-img'].forEach(function (id) {
+    var im = $(id);
+    if (im && !im.complete) im.addEventListener('load', placeAll);
+  });
+
+  function mod(name) { return (window.__hubMods || {})[name]; }
+  function show(name) { /* home | select | bad | sig | lua | dvd */
+    home.classList.toggle('off', name !== 'home');
+    home.style.visibility = name === 'home' ? '' : 'hidden';
+    $('hub-console-img').style.display = name === 'home' ? '' : 'none';
+    select.classList.toggle('on', name === 'select');
+    ['bad', 'sig', 'lua', 'dvd'].forEach(function (r) {
+      $('hub-' + r).classList.toggle('on', r === name);
+    });
+    edge.classList.toggle('on', name !== 'home');
+    window.__hubRoute = name;
+    if (name === 'home') placeHome();
+    if (name === 'select') placeSelect();
+  }
+  /* fade pro preto, troca a tela no preto, fade de volta */
+  function fadeSwap(midFn, holdMs, doneMs) {
+    black.classList.add('on');
+    setTimeout(function () {
+      midFn();
+      requestAnimationFrame(function () {
+        black.classList.remove('on');
+        setTimeout(finishBusy, doneMs || 350);
+      });
+    }, holdMs || 480);
+  }
+
+  function finishBusy() {
+    busy = false;
+    if (backQueue > 0) { backQueue--; goBack(); }
+  }
+
+  /* POWER: afunda com o clique físico, LED acende na frestinha,
+     segura um instante e faz o fade pra tela de seleção. A tela
+     inteira do console liga (o botão desenhado é o centro do toque). */
+  home.addEventListener('pointerdown', function (ev) {
+    ev.preventDefault();
+    if (busy || window.__hubRoute !== 'home') return;
+    busy = true;
+    try { powerClick.currentTime = 0; } catch (e) {}
+    var p = powerClick.play(); if (p && p.catch) p.catch(function () {});
+    $('hub-power-btn').classList.add('pressed');
+    setTimeout(function () { home.classList.add('on'); }, 150);
+    setTimeout(function () {
+      fadeSwap(function () { show('select'); }, 480, 500);
+    }, 780);
+  });
+
+  /* seleção: arma a rota dentro do toque (vídeo já rodando mudo sob
+     o preto, áudio destravado), fade in, espera um pouquinho no
+     preto e a logo/intro da rota começa com som ao revelar */
+  function enterRoute(name) {
+    return function (ev) {
+      ev.preventDefault();
+      if (busy || window.__hubRoute !== 'select') return;
+      busy = true;
+      if (mod(name)) mod(name).arm();
+      fadeSwap(function () {
+        show(name);
+        if (mod(name)) mod(name).enter();
+      }, 700, 450);
+    };
+  }
+  $('hub-quad-bad').addEventListener('pointerdown', enterRoute('bad'));
+  $('hub-quad-sig').addEventListener('pointerdown', enterRoute('sig'));
+  $('hub-quad-lua').addEventListener('pointerdown', enterRoute('lua'));
+  $('hub-quad-dvd').addEventListener('pointerdown', enterRoute('dvd'));
+
+  /* voltar: arrastar da borda esquerda pra direita, em qualquer
+     momento — cada arraste volta UM passo, com fade em cada volta:
+     dificuldade/OPTIONS -> menu principal -> título (Press Any
+     Button/PRESS START) -> tela de seleção -> PlayStation
+     desligado. Durante a intro também volta (pra seleção),
+     parando vídeo e música da rota na hora ao sair dela. Arraste
+     feito durante um fade entra na fila e volta o próximo passo
+     assim que o fade termina — nenhum arraste se perde. */
+  function goBack() {
+    if (busy) {
+      if (backQueue < 4) backQueue++;
+      return;
+    }
+    var name = window.__hubRoute;
+    if (name === 'home') return;
+    busy = true;
+    if (name === 'select') {
+      fadeSwap(function () {
+        show('home');
+        home.classList.remove('on');
+        $('hub-power-btn').classList.remove('pressed');
+      }, 460, 400);
+      return;
+    }
+    var m = mod(name);
+    if (m && m.canStepBack && m.canStepBack()) {
+      /* passo dentro da própria rota, trocando no preto do fade;
+         se o estado mudou no meio do fade e não há mais passo
+         interno, sai da rota ali mesmo, ainda no preto */
+      fadeSwap(function () {
+        if (!m.stepBack()) {
+          m.reset();
+          show('select');
+        }
+      }, 380, 340);
+    } else {
+      if (m) m.reset();
+      fadeSwap(function () { show('select'); }, 460, 400);
+    }
+  }
+  /* gesto: no iPhone quem manda é o touch (pointer de toque é
+     ignorado pra não duplicar); mouse/caneta vão de pointer */
+  var swipe = null;
+  function swipeStart(x, y, src) {
+    if (swipe) return;
+    swipe = { x: x, y: y, src: src };
+  }
+  function swipeMove(x, y, src) {
+    if (!swipe || swipe.src !== src) return;
+    if (x - swipe.x > 44 && Math.abs(y - swipe.y) < 110) {
+      swipe = null;
+      goBack();
+    }
+  }
+  function swipeEnd(src) {
+    if (swipe && swipe.src === src) swipe = null;
+  }
+  edge.addEventListener('touchstart', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    var t = e.changedTouches[0];
+    swipeStart(t.clientX, t.clientY, 'touch');
+  }, { passive: false });
+  edge.addEventListener('touchmove', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    var t = e.changedTouches[0];
+    swipeMove(t.clientX, t.clientY, 'touch');
+  }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(function (ev) {
+    edge.addEventListener(ev, function (e) {
+      e.stopPropagation();
+      swipeEnd('touch');
+    });
+  });
+  edge.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch') return;
+    e.preventDefault(); e.stopPropagation();
+    swipeStart(e.clientX, e.clientY, 'pointer');
+    try { edge.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  edge.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    e.stopPropagation();
+    swipeMove(e.clientX, e.clientY, 'pointer');
+  });
+  ['pointerup', 'pointercancel'].forEach(function (ev) {
+    edge.addEventListener(ev, function (e) {
+      if (e.pointerType === 'touch') return;
+      e.stopPropagation();
+      swipeEnd('pointer');
+    });
+  });
+
+  window.addEventListener('pageshow', function () {
+    busy = false; backQueue = 0; swipe = null;
+    black.classList.remove('on');
+  });
+})();
+
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+</script>
+
+</body>
+</html>
