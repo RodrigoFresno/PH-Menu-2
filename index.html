@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Post Human">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Post Human NeXGen — DVD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:#000; overflow:hidden; }
+  body {
+    display:grid; place-items:center;
+    font-family:'Michroma',sans-serif;
+    user-select:none; -webkit-user-select:none;
+    touch-action:manipulation;
+  }
+
+  /* Abertura radicalmente simples: preto puro e o vídeo.
+     O vídeo começa invisível e só aparece no evento "playing";
+     se ele não tocar, o que se vê é preto — nunca imagem cinza,
+     nunca quadro parado, nunca poster. */
+  #intro-video {
+    position:fixed; inset:0; width:100%; height:100%;
+    object-fit:contain; background:#000; display:block;
+    opacity:0; pointer-events:none; z-index:20;
+    transition:opacity .18s linear;
+  }
+  #intro-video.on { opacity:1; }
+  /* some rápido, ainda no preto entre o aviso e o título: o PRESS
+     START e a mãozinha do vídeo nunca chegam a aparecer — quem
+     surge no fade in é só o menu interativo, no tamanho certo */
+  #intro-video.fading { opacity:0; transition-duration:.4s; transition-timing-function:ease-out; }
+  #tap-hint {
+    position:fixed; left:0; right:0; z-index:30; text-align:center;
+    bottom:max(28px, calc(env(safe-area-inset-bottom, 0px) + var(--bottom-padding, 0px) + 18px));
+    color:rgba(207,238,242,.5);
+    font-size:clamp(10px, 2.1vw, 13px); letter-spacing:.42em; text-indent:.42em;
+    pointer-events:none; transition:opacity .3s ease;
+  }
+  #tap-hint.gone { opacity:0; }
+
+  /* ---------- cena do menu (montada só no fim da intro) ---------- */
+  #stage {
+    position:relative; z-index:1;
+    width:min(100vw, 75dvh); height:min(100dvh, 133.33vw);
+    background:#000; overflow:hidden; cursor:pointer;
+    container-type:size;
+    opacity:0; transition:opacity .95s ease-in-out;
+  }
+  #stage.live { opacity:1; }
+  @media (max-aspect-ratio: 3/4) { #stage { width:100vw; height:100dvh; } }
+  #world { position:absolute; inset:0; }
+  #sky { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  #world::after { content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
+    background:linear-gradient(180deg, rgba(3,16,26,.38), rgba(3,16,26,0) 30%, rgba(3,16,26,0) 62%, rgba(2,12,20,.45)); }
+  .clouds { position:absolute; left:0; display:flex; pointer-events:none; will-change:transform;
+            animation:drift linear infinite; }
+  .clouds img { width:50%; flex:none; display:block; }
+  @keyframes drift { from{transform:translate3d(-50%,0,0)} to{transform:translate3d(0,0,0)} }
+  .c-far   { top:1.5%;  width:200%; opacity:.5;  animation-duration:150s; animation-delay:-60s; }
+  .c-mid   { top:38%;   width:220%; opacity:1;   animation-duration:95s;  animation-delay:-30s; }
+  .c-low   { top:70%;   width:210%; opacity:.9;  animation-duration:75s;  animation-delay:-45s; }
+  .c-front { top:87.5%; width:200%; opacity:.95; animation-duration:58s;  animation-delay:-15s; }
+  @media (prefers-reduced-motion: reduce) { .clouds { animation:none; } }
+  #logo { position:absolute; left:9.4%; top:23.2%; width:80.1%; height:auto; pointer-events:none; z-index:2; }
+
+  #menu-zone { position:absolute; left:0; right:0; top:57.6%; height:9.4%; z-index:4; }
+  #press-start, .menu-list {
+    position:absolute; left:0; right:0; display:flex; flex-direction:column; align-items:center;
+  }
+  #press-start { top:42%; height:36%; justify-content:center; }
+  #press-start.gone { display:none; }
+  .menu-list { top:0; height:100%; justify-content:flex-start; display:none; }
+  .menu-list.on { display:flex; animation:menuIn .25s ease; }
+  @keyframes menuIn { from{opacity:0} to{opacity:1} }
+  .item {
+    position:relative; background:none; border:0; cursor:pointer; font-family:'Michroma',sans-serif;
+    color:#92e8f3; font-size:3.3cqw; letter-spacing:.02em;
+    height:33.333%; padding:0 12px; display:flex; align-items:center;
+    text-shadow:0 0 6px rgba(90,205,220,.45), 0 2px 4px rgba(0,0,0,.6);
+    transition:color .1s ease, text-shadow .1s ease;
+    white-space:nowrap;
+  }
+  #press-start .item { height:100%; color:#cfeef2; transform:translateX(4.2cqw);
+    animation:psBlink 1.15s steps(1,end) infinite; }
+  @keyframes psBlink { 0%,62%{opacity:1} 63%,100%{opacity:.12} }
+  .item.sel { color:#fff; text-shadow:0 0 9px rgba(210,250,255,.85), 0 2px 4px rgba(0,0,0,.6); }
+  .item.shake { animation:shake .38s; }
+  @keyframes shake { 20%{transform:translateX(-6px)} 45%{transform:translateX(6px)} 70%{transform:translateX(-4px)} }
+  #hand {
+    position:absolute; left:0; top:0; width:7%; pointer-events:none; z-index:5; opacity:0;
+    transition:opacity .15s ease; will-change:transform;
+  }
+  #hand.on { opacity:1; }
+  #hand img { width:100%; display:block; }
+  #copyright {
+    position:absolute; left:0; right:0; bottom:7.4%; z-index:3; text-align:center; color:rgba(205,238,243,.78);
+    font-family:Arial,sans-serif; font-size:1.55cqw; letter-spacing:.1em; line-height:1.95;
+    text-shadow:0 1px 5px rgba(0,0,0,.85); transition:opacity .3s ease; pointer-events:none; padding:0 3%;
+  }
+  #copyright.gone { opacity:0; }
+  #blackout { position:absolute; inset:0; background:#000; opacity:0;
+    pointer-events:none; z-index:6; }
+</style>
+</head>
+<body>
+<video id="intro-video" src="assets/intro-final-4k.mp4" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+<div id="tap-hint">TOQUE PARA INICIAR</div>
+
+<script>
+(function(){
+  var video = document.getElementById('intro-video');
+  var hint = document.getElementById('tap-hint');
+
+  /* estado: idle | intro | press | main | diff | options | ending */
+  var state = 'idle';
+  var soundOn = true, shakeOn = true;
+  var endTimers = [], noSaveTimer = null, fadeTimer = null, duckTimer = null;
+  function later(ms, fn){ endTimers.push(setTimeout(fn, ms)); }
+  function clearEndTimers(){ endTimers.forEach(clearTimeout); endTimers = []; }
+
+  /* tempos medidos no vídeo original (33,5s no total) */
+  var PRELOAD_AT = 23.5;  /* pré-carrega menu/música fora do DOM */
+  var WATCH_AT   = 30.0;  /* relógio fino só no trecho final */
+  var MOUNT_AT   = 31.55; /* preto pós-aviso: menu entra em fade in e o
+                             vídeo some antes do título dele aparecer */
+  var HANDOFF_AT = 32.97; /* a frase do tema começa aqui: o loop assume */
+  var REMOVE_AT  = 33.42; /* vídeo sai do DOM, decoder liberado */
+
+  /* ---------- elementos do menu: nascem só no fim da intro ---------- */
+  var stage = null, world = null, hand = null, blackout = null;
+  var pressStartEl = null, psBtn = null, copyrightEl = null;
+  var menus = {
+    main:    { el:null, items:['NEW GAME','CONTINUE GAME','OPTIONS'], sel:0 },
+    diff:    { el:null, items:['EASY','NORMAL','EXTREME'], sel:1 },
+    options: { el:null, items:[], sel:0 }
+  };
+  function optLabels(){
+    return ['SOUND ' + (soundOn ? 'ON' : 'OFF'),
+            'SCREEN SHAKE ' + (shakeOn ? 'ON' : 'OFF'),
+            'BACK'];
+  }
+
+  /* ---------- áudio do menu (criado fora do DOM, perto do fim) ---------- */
+  var MUSIC_FULL = .9, MUSIC_DUCK = .4;
+  var SFX_FILES = { move:'assets/move.m4a', decide:'assets/decide.m4a',
+                    start:'assets/start.m4a', cancel:'assets/cancel.m4a',
+                    crack:'assets/crack.m4a' };
+  var MENU_IMAGES = ['assets/sky-bg.jpg','assets/cloud-far.webp','assets/cloud-mid.webp',
+                     'assets/cloud-low.webp','assets/cloud-front.webp',
+                     'assets/logo.webp','assets/hand.webp'];
+  var musicEl = null, pools = {}, poolIdx = {}, poolsUnlocked = false;
+  var preloadStarted = false, menuMounted = false, handoffDone = false;
+  var watchStarted = false, videoRemoved = false, rafId = 0;
+
+  function playEl(el){
+    try { var p = el.play(); if (p && p.catch) p.catch(function(){}); return p; }
+    catch(e){ return null; }
+  }
+  function ensureMusic(){
+    if (!musicEl){
+      musicEl = new Audio('assets/menu-theme.m4a');
+      musicEl.loop = true; musicEl.preload = 'auto'; musicEl.volume = 0;
+      musicEl.load();
+    }
+    return musicEl;
+  }
+  function ensurePools(){
+    Object.keys(SFX_FILES).forEach(function(name){
+      if (pools[name]) return;
+      pools[name] = []; poolIdx[name] = 0;
+      for (var i = 0; i < 3; i++){
+        var a = new Audio(SFX_FILES[name]);
+        a.preload = 'auto'; a.volume = 1; a.load();
+        pools[name].push(a);
+      }
+    });
+  }
+  function preloadMenuAssets(){
+    if (preloadStarted) return;
+    preloadStarted = true;
+    ensureMusic();
+    MENU_IMAGES.forEach(function(src){
+      var img = new Image();
+      img.src = src;
+      if (img.decode) img.decode().catch(function(){});
+    });
+    ensurePools();
+  }
+  function fadeMusic(to, ms, done){
+    if (!musicEl) return;
+    clearInterval(fadeTimer);
+    var from = musicEl.volume, t0 = Date.now();
+    fadeTimer = setInterval(function(){
+      var k = Math.min(1, (Date.now() - t0) / ms);
+      musicEl.volume = from + (to - from) * k;
+      if (k >= 1){ clearInterval(fadeTimer); if (done) done(); }
+    }, 30);
+  }
+  function musicLevel(){ return state === 'press' ? MUSIC_FULL : MUSIC_DUCK; }
+  function startMusic(fadeMs){
+    if (!soundOn || state === 'ending') return;
+    ensureMusic();
+    if (musicEl.paused){
+      musicEl.volume = 0;
+      playEl(musicEl);
+      fadeMusic(musicLevel(), fadeMs || 700);
+    } else if (Math.abs(musicEl.volume - musicLevel()) > .25){
+      fadeMusic(musicLevel(), fadeMs || 700);
+    }
+  }
+  function stopMusic(){
+    clearTimeout(duckTimer);
+    if (!musicEl || musicEl.paused) return;
+    fadeMusic(0, 500, function(){ musicEl.pause(); });
+  }
+  /* destrava os barulhinhos dentro de um gesto (play + pausa) */
+  function unlockPools(){
+    if (poolsUnlocked) return;
+    poolsUnlocked = true;
+    ensurePools();
+    Object.keys(pools).forEach(function(name){
+      pools[name].forEach(function(el){
+        if (!el.paused) return;
+        playEl(el); el.pause();
+        try { el.currentTime = 0; } catch(e){}
+      });
+    });
+  }
+  function unlockAudio(){
+    preloadMenuAssets();
+    unlockPools();
+  }
+  /* A música precisa nascer destravada no toque que começa a intro:
+     se o primeiro play dela for só no encaixe aos 32,97s, fora de
+     qualquer gesto, o iPhone barra e o título fica mudo. Aqui ela
+     toca em silêncio (volume 0) e pausa na hora, já no zero e com
+     o arquivo baixando em segundo plano durante a intro — no
+     encaixe, o play fora de gesto é aceito e a frase entra com som.
+     Só áudio: as imagens do menu continuam pro pré-carregamento
+     perto do fim, pra nada competir com o vídeo no começo. */
+  var musicUnlocked = false;
+  function unlockMusic(){
+    if (musicUnlocked) return;
+    musicUnlocked = true;
+    ensureMusic();
+    musicEl.volume = 0;
+    var p = playEl(musicEl);
+    var stop = function(){
+      if (handoffDone || !musicEl) return;
+      if (!musicEl.paused) musicEl.pause();
+      try { musicEl.currentTime = 0; } catch(e){}
+    };
+    if (p && p.then) p.then(stop).catch(function(){ musicUnlocked = false; });
+    else stop();
+  }
+  /* No toque inicial, SÓ a música é destravada. Destravar também os
+     barulhinhos aqui disparava play+pause em 15 elementos de áudio
+     no mesmo instante em que o vídeo 4K começava: no iPhone isso
+     competia com a decodificação da intro e o começo travava/
+     estranhava. Os barulhinhos só são necessários depois do PRESS
+     START, que é outro gesto — lá o destrave acontece sem competir
+     com vídeo nenhum (unlockAudio no pressStart). */
+  function unlockAudioInGesture(){
+    unlockMusic();
+  }
+  function sfx(name){
+    if (!soundOn || !pools[name]) return;
+    var el = pools[name][poolIdx[name] % pools[name].length];
+    poolIdx[name]++;
+    if (!el.ended && el.currentTime > 0.01){ try { el.currentTime = 0; } catch(e){} }
+    el.volume = 1;
+    playEl(el);
+  }
+  function invertFlash(){
+    if (world && world.animate) world.animate(
+      [{filter:'invert(1)'},{filter:'invert(0)'}],
+      {duration:210, easing:'linear'});
+  }
+
+  /* ---------- montagem da cena do menu ---------- */
+  function make(tag, className, id){
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (id) el.id = id;
+    return el;
+  }
+  function makeImg(src, alt){
+    var img = make('img');
+    img.src = src; img.alt = alt || '';
+    return img;
+  }
+  function mountMenu(){
+    if (menuMounted) return;
+    menuMounted = true;
+    preloadMenuAssets();
+
+    stage = make('div', '', 'stage');
+    world = make('div', '', 'world');
+
+    var sky = makeImg('assets/sky-bg.jpg'); sky.id = 'sky';
+    world.appendChild(sky);
+    [['clouds c-far','assets/cloud-far.webp'],
+     ['clouds c-mid','assets/cloud-mid.webp'],
+     ['clouds c-low','assets/cloud-low.webp'],
+     ['clouds c-front','assets/cloud-front.webp']].forEach(function(pair){
+      var layer = make('div', pair[0]);
+      layer.appendChild(makeImg(pair[1]));
+      layer.appendChild(makeImg(pair[1]));
+      world.appendChild(layer);
+    });
+    var logo = makeImg('assets/logo.webp', 'Post Human NeXGen'); logo.id = 'logo';
+    world.appendChild(logo);
+
+    var zone = make('div', '', 'menu-zone');
+    hand = make('div', '', 'hand');
+    hand.appendChild(makeImg('assets/hand.webp'));
+    zone.appendChild(hand);
+
+    pressStartEl = make('div', '', 'press-start');
+    psBtn = make('button', 'item', 'ps-btn');
+    psBtn.type = 'button';
+    psBtn.textContent = 'PRESS START';
+    psBtn.addEventListener('pointerdown', function(ev){
+      ev.preventDefault();
+      if (state === 'press') pressStart();
+    });
+    pressStartEl.appendChild(psBtn);
+    zone.appendChild(pressStartEl);
+
+    menus.main.el = make('nav', 'menu-list', 'main-menu');
+    menus.diff.el = make('nav', 'menu-list', 'diff-menu');
+    menus.options.el = make('nav', 'menu-list', 'opt-menu');
+    zone.appendChild(menus.main.el);
+    zone.appendChild(menus.diff.el);
+    zone.appendChild(menus.options.el);
+    world.appendChild(zone);
+
+    copyrightEl = make('div', '', 'copyright');
+    copyrightEl.innerHTML = '© 2024&nbsp; BRING ME THE HORIZON. ALL RIGHTS RESERVED.<br>' +
+      'ABOUT ME FLAMES THE PENTAGRAM, WITHIN ME FLAMES THE SIX RAYED STAR.';
+    world.appendChild(copyrightEl);
+
+    stage.appendChild(world);
+    blackout = make('div', '', 'blackout');
+    stage.appendChild(blackout);
+
+    document.body.insertBefore(stage, video);
+    if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
+    hint = null;
+
+    requestAnimationFrame(function(){
+      stage.classList.add('live');
+      video.classList.add('fading');
+      placeHand(psBtn);
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){
+      if (state === 'press') placeHand(psBtn);
+      else if (menus[state] && menus[state].el)
+        placeHand(menus[state].el.children[menus[state].sel]);
+    });
+  }
+
+  /* ---------- intro: um toque = play com som, e só isso ---------- */
+  function startIntro(){
+    state = 'intro';
+    hint.classList.add('gone');
+    video.muted = false;
+    video.volume = 1;
+    var p;
+    try { p = video.play(); } catch(e){ p = null; }
+    /* ainda dentro do mesmo toque: destrava só a música, pro
+       encaixe do final não ser barrado fora de gesto */
+    unlockAudioInGesture();
+    if (p && p.catch) p.catch(function(){
+      /* play barrado: volta pra espera em preto; o próximo toque tenta
+         de novo. Nunca finge que está tocando. */
+      if (state === 'intro' && video.paused && video.currentTime < 0.05){
+        state = 'idle';
+        video.classList.remove('on');
+        hint.classList.remove('gone');
+      }
+    });
+  }
+  video.addEventListener('playing', function(){
+    if (state === 'intro') video.classList.add('on');
+  });
+  video.addEventListener('timeupdate', function(){
+    if (state !== 'intro') return;
+    var t = video.currentTime;
+    if (t >= PRELOAD_AT) preloadMenuAssets();
+    if (t >= WATCH_AT) startWatch();
+    if (t >= MOUNT_AT) mountMenu();
+    if (t >= HANDOFF_AT) musicHandoff();
+  });
+  function startWatch(){
+    if (watchStarted) return;
+    watchStarted = true;
+    var tick = function(){
+      if (videoRemoved || state === 'idle') return;
+      var t = video.currentTime;
+      if (t >= MOUNT_AT) mountMenu();
+      if (t >= HANDOFF_AT) musicHandoff();
+      if (t >= REMOVE_AT){ finishVideo(); return; }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+  /* entrega da música: o loop do tema entra alinhado na frase aos
+     32,97s e o áudio do vídeo sai — a frase continua no menu. */
+  function musicHandoff(){
+    if (handoffDone || state !== 'intro') return;
+    handoffDone = true;
+    mountMenu();
+    state = 'press';
+    if (soundOn){
+      ensureMusic();
+      /* já está no zero: não pede seek, pra frase entrar sem atraso */
+      if (musicEl.currentTime > 0.01){ try { musicEl.currentTime = 0; } catch(e){} }
+      musicEl.volume = MUSIC_FULL;
+      var p = playEl(musicEl);
+      var fadeVideoAudio = function(){
+        var from = video.volume, t0 = Date.now();
+        var iv = setInterval(function(){
+          var k = Math.min(1, (Date.now() - t0) / 140);
+          video.volume = from * (1 - k);
+          if (k >= 1) clearInterval(iv);
+        }, 20);
+      };
+      if (p && p.then) p.then(fadeVideoAudio).catch(function(){
+        /* se o navegador barrar o loop, o áudio do vídeo segue até o
+           fim natural e o PRESS START religa a música no gesto */
+      });
+      else fadeVideoAudio();
+    }
+    requestAnimationFrame(function(){ placeHand(psBtn); });
+  }
+  function finishVideo(){
+    if (videoRemoved) return;
+    videoRemoved = true;
+    cancelAnimationFrame(rafId);
+    try { video.pause(); } catch(e){}
+    if (video.parentNode) video.parentNode.removeChild(video);
+    /* segunda chance do loop, já sem o vídeo competindo */
+    if (state === 'press' && soundOn && musicEl && musicEl.paused){
+      musicEl.volume = MUSIC_FULL;
+      playEl(musicEl);
+      setTimeout(function(){
+        if (state === 'press' && soundOn && musicEl && musicEl.paused){
+          musicEl.volume = MUSIC_FULL;
+          playEl(musicEl);
+        }
+      }, 700);
+    }
+  }
+  video.addEventListener('ended', function(){
+    if (state === 'intro'){ mountMenu(); musicHandoff(); }
+    setTimeout(finishVideo, 650);
+  });
+  video.addEventListener('error', function(){
+    if (state !== 'intro' || menuMounted) return;
+    state = 'idle';
+    video.classList.remove('on');
+    if (hint) hint.classList.remove('gone');
+    video.load();
+  }, true);
+
+  /* ---------- menus ---------- */
+  function buildMenu(key){
+    var m = menus[key];
+    var labels = key === 'options' ? optLabels() : m.items;
+    m.el.innerHTML = '';
+    labels.forEach(function(label, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'item' + (i === m.sel ? ' sel' : '');
+      b.textContent = label;
+      b.addEventListener('pointerdown', function(ev){
+        ev.preventDefault();
+        tapItem(key, i);
+      });
+      b.addEventListener('mouseenter', function(){
+        if (state === key && m.sel !== i) select(key, i, true);
+      });
+      m.el.appendChild(b);
+    });
+  }
+  function hideMenus(){
+    Object.keys(menus).forEach(function(k){
+      if (menus[k].el) menus[k].el.classList.remove('on');
+    });
+  }
+  function openMenu(key){
+    state = key; hideMenus();
+    buildMenu(key);
+    menus[key].el.classList.add('on');
+    requestAnimationFrame(function(){
+      placeHand(menus[key].el.children[menus[key].sel]);
+    });
+  }
+  function placeHand(itemEl){
+    if (!itemEl || !hand || !stage) return;
+    var zone = document.getElementById('menu-zone').getBoundingClientRect();
+    var r = itemEl.getBoundingClientRect();
+    var textLeft = r.left + r.width / 2;
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(itemEl);
+      var tr = range.getBoundingClientRect();
+      if (tr.width > 0) textLeft = tr.left;
+    } catch(e){}
+    var isPress = itemEl.id === 'ps-btn';
+    var handW = zone.width * (isPress ? 0.095 : 0.07), handH = handW * 320 / 696;
+    hand.style.width = handW + 'px';
+    var x = (textLeft - zone.left) - zone.width * 0.02 - handW;
+    var y = (r.top - zone.top) + r.height / 2 + zone.height * 0.06 - handH / 2;
+    hand.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    hand.classList.add('on');
+  }
+  function select(key, i, sound){
+    var m = menus[key]; m.sel = i;
+    Array.prototype.forEach.call(m.el.children, function(c, j){
+      c.classList.toggle('sel', j === i);
+    });
+    placeHand(m.el.children[i]);
+    if (sound) sfx('move');
+  }
+  function tapItem(key, i){
+    if (state !== key) return;
+    startMusic();
+    if (menus[key].sel !== i){
+      select(key, i, true);
+      setTimeout(function(){
+        if (state === key && menus[key].sel === i) chooseItem(key, i);
+      }, 80);
+    } else chooseItem(key, i);
+  }
+  function chooseItem(key, i){
+    if (key === 'main'){
+      if (i === 0){ sfx('decide'); openMenu('diff'); }
+      else if (i === 1){
+        sfx('cancel');
+        var el = menus.main.el.children[1];
+        el.textContent = 'NO SAVE DATA';
+        el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+        placeHand(el);
+        clearTimeout(noSaveTimer);
+        noSaveTimer = setTimeout(function(){
+          if (state === 'main'){ el.textContent = 'CONTINUE GAME'; placeHand(el); }
+        }, 1500);
+      }
+      else { sfx('decide'); openMenu('options'); }
+    } else if (key === 'diff'){
+      /* efeito clássico: negativo dissolvendo, estralo, segura,
+         blur escurecendo até o preto e volta pro PRESS START */
+      state = 'ending';
+      sfx('decide');
+      clearEndTimers();
+      later(140, function(){ if (state === 'ending') invertFlash(); });
+      later(360, function(){
+        if (state !== 'ending') return;
+        sfx('crack');
+        if (shakeOn && world.animate) world.animate(
+          [{transform:'translate(0,0)'},{transform:'translate(5px,-3px)'},
+           {transform:'translate(-4px,2px)'},{transform:'translate(2px,1px)'},
+           {transform:'translate(0,0)'}],
+          {duration:320, easing:'ease-out'});
+      });
+      clearTimeout(duckTimer);
+      later(360, function(){
+        if (state === 'ending' && musicEl && !musicEl.paused)
+          fadeMusic(0, 3000, function(){ musicEl.pause(); });
+      });
+      later(1350, function(){
+        if (state !== 'ending') return;
+        if (blackout.animate) blackout.animate([{opacity:0},{opacity:1}],
+          {duration:1960, easing:'linear', fill:'forwards'});
+        else blackout.style.opacity = 1;
+        if (world.animate) world.animate(
+          [{filter:'blur(0px)'},{filter:'blur(10px)'}],
+          {duration:1960, easing:'linear', fill:'forwards'});
+      });
+      later(4600, function(){ if (state === 'ending') toTitle(); });
+    } else if (key === 'options'){
+      if (i === 0){
+        soundOn = !soundOn;
+        if (!soundOn) stopMusic(); else { sfx('move'); startMusic(); }
+        buildMenu('options'); placeHand(menus.options.el.children[0]);
+      } else if (i === 1){
+        shakeOn = !shakeOn; sfx('move');
+        buildMenu('options'); placeHand(menus.options.el.children[1]);
+      } else goBack();
+    }
+  }
+  function goBack(){
+    sfx('cancel');
+    if (state === 'diff' || state === 'options') openMenu('main');
+    else if (state === 'main') toTitle();
+  }
+  function pressStart(){
+    if (state !== 'press') return;
+    unlockAudio();
+    startMusic();
+    sfx('start');
+    clearTimeout(duckTimer);
+    duckTimer = setTimeout(function(){
+      if (soundOn && state !== 'press' && state !== 'ending')
+        fadeMusic(MUSIC_DUCK, 900);
+    }, 650);
+    pressStartEl.classList.add('gone');
+    copyrightEl.classList.add('gone');
+    menus.main.sel = 0;
+    state = 'main';
+    setTimeout(function(){ if (state === 'main') openMenu('main'); }, 200);
+  }
+  function toTitle(){
+    clearEndTimers();
+    clearInterval(fadeTimer);
+    if (pools.crack) pools.crack.forEach(function(el){
+      el.pause(); try { el.currentTime = 0; } catch(e){}
+    });
+    state = 'press';
+    if (world.getAnimations) world.getAnimations().forEach(function(a){ a.cancel(); });
+    var wasBlack = parseFloat(getComputedStyle(blackout).opacity) > 0.5;
+    if (blackout.getAnimations) blackout.getAnimations().forEach(function(a){ a.cancel(); });
+    blackout.style.opacity = 0;
+    if (wasBlack && blackout.animate) blackout.animate([{opacity:1},{opacity:0}],
+      {duration:450, easing:'ease-out'});
+    pressStartEl.classList.remove('gone');
+    copyrightEl.classList.remove('gone');
+    hideMenus();
+    clearTimeout(duckTimer);
+    if (soundOn && musicEl && musicEl.paused){
+      try { musicEl.currentTime = 0; } catch(e){}
+      musicEl.volume = 0; playEl(musicEl); fadeMusic(MUSIC_FULL, 900);
+    } else startMusic(900);
+    requestAnimationFrame(function(){ placeHand(psBtn); });
+  }
+
+  /* ---------- entrada: toque único em qualquer lugar ---------- */
+  var dragY = null, dragAcc = 0;
+  document.addEventListener('pointerdown', function(e){
+    if (state === 'idle'){ startIntro(); return; }
+    if (state === 'intro') return; /* durante a intro, toque não faz nada */
+    if (state === 'press'){ pressStart(); return; }
+    if (state === 'ending') return;
+    if (menus[state] && menus[state].el){
+      dragY = e.clientY; dragAcc = 0;
+      if (!(e.target.closest && e.target.closest('.item'))){
+        var sr = stage.getBoundingClientRect();
+        var relY = (e.clientY - sr.top) / sr.height;
+        if ((state === 'diff' || state === 'options') && relY < 0.50){ goBack(); return; }
+        var zone = document.getElementById('menu-zone').getBoundingClientRect();
+        var row = Math.floor((e.clientY - zone.top) / zone.height * 3);
+        row = Math.max(0, Math.min(2, row));
+        tapItem(state, row);
+      }
+    }
+  });
+  document.addEventListener('pointermove', function(e){
+    if (dragY === null || !menus[state] || !menus[state].el) return;
+    dragAcc += e.clientY - dragY; dragY = e.clientY;
+    var m = menus[state], n = 3;
+    while (dragAcc >= 28){ dragAcc -= 28; select(state, (m.sel + 1) % n, true); }
+    while (dragAcc <= -28){ dragAcc += 28; select(state, (m.sel - 1 + n) % n, true); }
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){
+    document.addEventListener(ev, function(){ dragY = null; dragAcc = 0; });
+  });
+  document.addEventListener('keydown', function(e){
+    var k = e.key;
+    if (state === 'idle' && (k === 'Enter' || k === ' ')){ startIntro(); e.preventDefault(); return; }
+    if (state === 'intro'){ if (k === 'Enter' || k === ' ') e.preventDefault(); return; }
+    if (state === 'press' && (k === 'Enter' || k === ' ')){ pressStart(); e.preventDefault(); return; }
+    if (state === 'ending'){ if (k === 'Enter' || k === ' ') e.preventDefault(); return; }
+    if (menus[state] && menus[state].el){
+      var m = menus[state], n = 3;
+      if (k === 'ArrowDown' || k === 's'){ startMusic(); select(state, (m.sel + 1) % n, true); e.preventDefault(); }
+      else if (k === 'ArrowUp' || k === 'w'){ startMusic(); select(state, (m.sel - 1 + n) % n, true); e.preventDefault(); }
+      else if (k === 'Enter' || k === ' ' || k === 'z'){ startMusic(); chooseItem(state, m.sel); e.preventDefault(); }
+      else if (k === 'Escape' || k === 'x' || k === 'Backspace'){ goBack(); e.preventDefault(); }
+    }
+  });
+  window.addEventListener('resize', function(){
+    if (state === 'press') placeHand(psBtn);
+    else if (menus[state] && menus[state].el)
+      placeHand(menus[state].el.children[menus[state].sel]);
+  });
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
