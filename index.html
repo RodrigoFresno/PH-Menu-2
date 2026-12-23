@@ -62,8 +62,9 @@
   #sky { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
   #world::after { content:''; position:absolute; inset:0; z-index:1; pointer-events:none;
     background:linear-gradient(180deg, rgba(3,16,26,.38), rgba(3,16,26,0) 30%, rgba(3,16,26,0) 62%, rgba(2,12,20,.45)); }
-  .clouds { position:absolute; left:0; display:flex; pointer-events:none; will-change:transform;
-            animation:drift linear infinite; }
+  .clouds { position:absolute; left:0; display:flex; pointer-events:none;
+            animation:drift linear infinite; animation-play-state:paused; }
+  #stage.live .clouds { animation-play-state:running; }
   .clouds img { width:50%; flex:none; display:block; }
   @keyframes drift { from{transform:translate3d(-50%,0,0)} to{transform:translate3d(0,0,0)} }
   .c-far   { top:1.5%;  width:200%; opacity:.5;  animation-duration:150s; animation-delay:-60s; }
@@ -159,6 +160,8 @@
                      'assets/cloud-low.webp','assets/cloud-front.webp',
                      'assets/logo.webp','assets/hand.webp'];
   var musicEl = null, pools = {}, poolIdx = {}, poolsUnlocked = false;
+  var sfxArmed = false; /* barulhinho só depois do toque no PRESS START */
+  var menuImgs = {}, stageBuilt = false;
   var preloadStarted = false, menuMounted = false, handoffDone = false;
   var watchStarted = false, videoRemoved = false, rafId = 0;
 
@@ -181,20 +184,33 @@
       for (var i = 0; i < 3; i++){
         var a = new Audio(SFX_FILES[name]);
         a.preload = 'auto'; a.volume = 1; a.load();
+        a.addEventListener('ended', function(){ this._sfxBusy = false; });
         pools[name].push(a);
       }
     });
   }
+  /* Pré-carrega as imagens JÁ nos elementos que vão pro menu e
+     decodifica uma de cada vez; quando terminam, a cena inteira é
+     montada fora do DOM. Assim, na hora da transição, montar o
+     menu é só encaixar a cena pronta — sem decodificar imagem
+     grande nem construir DOM competindo com o vídeo 4K, que era
+     a travada na passagem pro menu. */
   function preloadMenuAssets(){
     if (preloadStarted) return;
     preloadStarted = true;
     ensureMusic();
-    MENU_IMAGES.forEach(function(src){
-      var img = new Image();
-      img.src = src;
-      if (img.decode) img.decode().catch(function(){});
-    });
     ensurePools();
+    var chain = Promise.resolve();
+    MENU_IMAGES.concat(['assets/cloud-far.webp#2','assets/cloud-mid.webp#2',
+                        'assets/cloud-low.webp#2','assets/cloud-front.webp#2'])
+      .forEach(function(key){
+        var img = makeImg(key.replace('#2',''));
+        menuImgs[key] = img;
+        chain = chain.then(function(){
+          return img.decode ? img.decode().catch(function(){}) : null;
+        });
+      });
+    chain.then(function(){ buildStage(); });
   }
   function fadeMusic(to, ms, done){
     if (!musicEl) return;
@@ -223,16 +239,29 @@
     if (!musicEl || musicEl.paused) return;
     fadeMusic(0, 500, function(){ musicEl.pause(); });
   }
-  /* destrava os barulhinhos dentro de um gesto (play + pausa) */
+  /* Destrava os barulhinhos dentro de um gesto: play em volume 0 e
+     pausa só quando o play confirma. Antes era play + pausa na
+     mesma hora e no volume máximo — no iPhone essa pausa imediata
+     é ignorada e os 15 barulhinhos tocavam de verdade, como se
+     estivesse mexendo no menu sem tocar em nada. Mudo e com a
+     pausa no promise, o destrave é inaudível sempre. */
   function unlockPools(){
     if (poolsUnlocked) return;
     poolsUnlocked = true;
     ensurePools();
     Object.keys(pools).forEach(function(name){
       pools[name].forEach(function(el){
-        if (!el.paused) return;
-        playEl(el); el.pause();
-        try { el.currentTime = 0; } catch(e){}
+        if (!el.paused || el._sfxBusy) return;
+        el.volume = 0;
+        var p = playEl(el);
+        var stop = function(){
+          if (el._sfxBusy) return; /* virou som de verdade: não pausa */
+          if (!el.paused) el.pause();
+          try { el.currentTime = 0; } catch(e){}
+          el.volume = 1;
+        };
+        if (p && p.then) p.then(stop).catch(function(){ el.volume = 1; });
+        else stop();
       });
     });
   }
@@ -274,10 +303,11 @@
     unlockMusic();
   }
   function sfx(name){
-    if (!soundOn || !pools[name]) return;
+    if (!sfxArmed || !soundOn || !pools[name]) return;
     var el = pools[name][poolIdx[name] % pools[name].length];
     poolIdx[name]++;
     if (!el.ended && el.currentTime > 0.01){ try { el.currentTime = 0; } catch(e){} }
+    el._sfxBusy = true;
     el.volume = 1;
     playEl(el);
   }
@@ -299,31 +329,37 @@
     img.src = src; img.alt = alt || '';
     return img;
   }
-  function mountMenu(){
-    if (menuMounted) return;
-    menuMounted = true;
-    preloadMenuAssets();
+  function menuImg(key, alt){
+    var img = menuImgs[key] || makeImg(key.replace('#2',''));
+    if (alt) img.alt = alt;
+    return img;
+  }
+  /* monta a cena fora do DOM (chamada no pré-carregamento, com as
+     imagens já decodificadas nos próprios elementos) */
+  function buildStage(){
+    if (stageBuilt) return;
+    stageBuilt = true;
 
     stage = make('div', '', 'stage');
     world = make('div', '', 'world');
 
-    var sky = makeImg('assets/sky-bg.jpg'); sky.id = 'sky';
+    var sky = menuImg('assets/sky-bg.jpg'); sky.id = 'sky';
     world.appendChild(sky);
     [['clouds c-far','assets/cloud-far.webp'],
      ['clouds c-mid','assets/cloud-mid.webp'],
      ['clouds c-low','assets/cloud-low.webp'],
      ['clouds c-front','assets/cloud-front.webp']].forEach(function(pair){
       var layer = make('div', pair[0]);
-      layer.appendChild(makeImg(pair[1]));
-      layer.appendChild(makeImg(pair[1]));
+      layer.appendChild(menuImg(pair[1]));
+      layer.appendChild(menuImg(pair[1] + '#2'));
       world.appendChild(layer);
     });
-    var logo = makeImg('assets/logo.webp', 'Post Human NeXGen'); logo.id = 'logo';
+    var logo = menuImg('assets/logo.webp', 'Post Human NeXGen'); logo.id = 'logo';
     world.appendChild(logo);
 
     var zone = make('div', '', 'menu-zone');
     hand = make('div', '', 'hand');
-    hand.appendChild(makeImg('assets/hand.webp'));
+    hand.appendChild(menuImg('assets/hand.webp'));
     zone.appendChild(hand);
 
     pressStartEl = make('div', '', 'press-start');
@@ -353,6 +389,13 @@
     stage.appendChild(world);
     blackout = make('div', '', 'blackout');
     stage.appendChild(blackout);
+  }
+  /* na transição, só encaixa a cena pronta e faz o fade in */
+  function mountMenu(){
+    if (menuMounted) return;
+    menuMounted = true;
+    preloadMenuAssets();
+    buildStage();
 
     document.body.insertBefore(stage, video);
     if (hint && hint.parentNode) hint.parentNode.removeChild(hint);
@@ -608,6 +651,7 @@
   }
   function pressStart(){
     if (state !== 'press') return;
+    sfxArmed = true; /* a partir deste toque, barulhinho pode tocar */
     unlockAudio();
     startMusic();
     sfx('start');
@@ -626,8 +670,9 @@
     clearEndTimers();
     clearInterval(fadeTimer);
     if (pools.crack) pools.crack.forEach(function(el){
-      el.pause(); try { el.currentTime = 0; } catch(e){}
+      el.pause(); el._sfxBusy = false; try { el.currentTime = 0; } catch(e){}
     });
+    sfxArmed = false; /* no título, nenhum barulhinho sem toque */
     state = 'press';
     if (world.getAnimations) world.getAnimations().forEach(function(a){ a.cancel(); });
     var wasBlack = parseFloat(getComputedStyle(blackout).opacity) > 0.5;
