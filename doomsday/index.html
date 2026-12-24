@@ -420,7 +420,7 @@ var Globe=(function(){
   var cvGL=document.createElement("canvas"),cv2=document.createElement("canvas");
   var gl=null,prog=null,tex=null,uRot=null,uAlert=null,uTime=null;
   var texImg=new Image(),texReady=false,texFailed=false;
-  var rot=0,alertLevel=0,lastNow=0,mode="loading",warned=false;
+  var rot=0,alertLevel=0,lastNow=0,mode="loading",warned=false,glChecked=0;
   function setMode(m){if(mode!==m){mode=m;if(window.console)console.info("[doomsday] globe renderer:",m)}}
   texImg.onload=function(){texReady=true;if(gl)uploadTex()};
   texImg.onerror=function(){
@@ -471,8 +471,8 @@ var Globe=(function(){
     "}"
   ].join("\n");
   try{
-    gl=cvGL.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:true})||
-       cvGL.getContext("experimental-webgl",{alpha:true,antialias:true,premultipliedAlpha:true});
+    gl=cvGL.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true})||
+       cvGL.getContext("experimental-webgl",{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true});
   }catch(e){gl=null}
   if(gl){
     var vs=compile(gl.VERTEX_SHADER,VS),fs=compile(gl.FRAGMENT_SHADER,FS);
@@ -579,6 +579,26 @@ var Globe=(function(){
       gl.uniform1f(uAlert,alertLevel);
       gl.uniform1f(uTime,t);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      /* iOS Safari can hand back a silently BLANK WebGL canvas when it is
+         composited into a 2D canvas (offscreen, preserveDrawingBuffer off,
+         iframe/memory pressure): the globe simply never appears and no
+         error fires. Verify real pixels on the first frames; if blank,
+         drop to the canvas sphere projection, which always renders. */
+      if(glChecked<3){
+        glChecked++;
+        try{
+          var px=new Uint8Array(4*25),any=0,S2=cvGL.width;
+          for(var gy2=0;gy2<5;gy2++)for(var gx2=0;gx2<5;gx2++){
+            gl.readPixels(Math.round(S2*(.3+.1*gx2)),Math.round(S2*(.3+.1*gy2)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px.subarray((gy2*5+gx2)*4,(gy2*5+gx2)*4+4));
+          }
+          for(var pi=0;pi<px.length;pi++)any+=px[pi];
+          if(any===0&&glChecked>=3){
+            gl=null;setMode("canvas2d");
+            if(window.console)console.warn("[doomsday] WebGL globe blank (iOS); canvas sphere projection fallback");
+            return{cv:render2D(R,alertLevel,t),ext:EXT};
+          }
+        }catch(e){gl=null;setMode("canvas2d");return{cv:render2D(R,alertLevel,t),ext:EXT}}
+      }
       return{cv:cvGL,ext:EXT};
     }
     return{cv:render2D(R,alertLevel,t),ext:EXT};
@@ -983,7 +1003,7 @@ stage.addEventListener("pointerdown",function(e){unlockAudio();cursorAt(e.client
 /* ================= HUD canvas ================= */
 var W=0,H=0,DPR=1,dataCols=[],dataTick=0;
 function resize(){
-  DPR=Math.min(2,window.devicePixelRatio||1);
+  DPR=Math.min(window.self!==window.top?1.5:2,window.devicePixelRatio||1); /* iframe (hub): menos memória de canvas no iOS */
   W=stage.clientWidth;H=stage.clientHeight;
   hud.width=W*DPR;hud.height=H*DPR;
   sizeGlitch();
