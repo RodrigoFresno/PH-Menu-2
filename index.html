@@ -67,6 +67,22 @@
     padding:0; -webkit-tap-highlight-color:transparent; }
   .hub-quad:active { background:radial-gradient(ellipse at 50% 50%,
     rgba(255,255,255,.07), transparent 65%); }
+  /* easter egg: Doomsday.exe quietinho no centro da seleção */
+  #hub-doom-btn { position:absolute; z-index:5; border:0; background:transparent;
+    cursor:pointer; padding:0; -webkit-tap-highlight-color:transparent;
+    display:flex; flex-direction:column; align-items:center; }
+  #hub-doom-btn img { display:block; width:100%; aspect-ratio:1; border-radius:22%;
+    border:1px solid rgba(255,255,255,.22);
+    box-shadow:0 6px 22px rgba(0,0,0,.9), 0 0 18px rgba(220,20,30,.16);
+    animation:hubDoomPulse 3.6s ease-in-out infinite; pointer-events:none; }
+  #hub-doom-btn span { margin-top:7px; color:#e8e8e8; white-space:nowrap;
+    font-family:"Courier New",monospace; letter-spacing:.5px;
+    text-shadow:0 1px 3px #000; pointer-events:none; }
+  #hub-doom-btn:active img { transform:scale(.92); filter:brightness(1.35); }
+  @keyframes hubDoomPulse { 0%,100%{filter:brightness(.92)} 50%{filter:brightness(1.08)} }
+  #hub-doom-frame { position:absolute; inset:0; width:100%; height:100%;
+    border:0; background:#000; display:block; }
+
 
   /* preto puro dos fades entre telas */
   #hub-black { position:fixed; inset:-120px; background:#000; opacity:0;
@@ -517,6 +533,7 @@
   <button class="hub-quad" id="hub-quad-sig" aria-label="Menu do olho — Post Human NeXGen"></button>
   <button class="hub-quad" id="hub-quad-lua" aria-label="Menu da lua — Post Human NeXGen PS1"></button>
   <button class="hub-quad" id="hub-quad-dvd" aria-label="Menu original — intro do DVD"></button>
+  <button id="hub-doom-btn" aria-label="Doomsday.exe"><img src="assets/doomsday-icon.webp" alt=""><span>Doomsday.exe</span></button>
 </div>
 
 <section class="route route-bad" id="hub-bad">
@@ -601,6 +618,10 @@
 <section class="route route-dvd" id="hub-dvd">
 <video id="dvd-intro-video" src="assets/intro-dvd-4k.mp4" playsinline webkit-playsinline preload="none" disablepictureinpicture disableremoteplayback></video>
 <div id="dvd-tap-hint">TOQUE PARA INICIAR</div>
+</section>
+
+<section class="route route-doom" id="hub-doom">
+<iframe id="hub-doom-frame" title="Doomsday.exe" allow="autoplay"></iframe>
 </section>
 
 <div id="hub-black"></div>
@@ -3113,6 +3134,11 @@
       el.style.width = (dw / 2) + 'px';
       el.style.height = (dh / 2) + 'px';
     });
+    var doomBtn = $('hub-doom-btn'), iw = dw * .20;
+    doomBtn.style.width = iw + 'px';
+    doomBtn.style.left = (ox + (dw - iw) / 2) + 'px';
+    doomBtn.style.top = (oy + dh * .465) + 'px';
+    doomBtn.querySelector('span').style.fontSize = Math.max(11, dw * .032) + 'px';
   }
   function placeAll() { placeHome(); placeSelect(); }
   placeAll();
@@ -3127,15 +3153,15 @@
   });
 
   function mod(name) { return (window.__hubMods || {})[name]; }
-  function show(name) { /* home | select | bad | sig | lua | dvd */
+  function show(name) { /* home | select | bad | sig | lua | dvd | doom */
     home.classList.toggle('off', name !== 'home');
     home.style.visibility = name === 'home' ? '' : 'hidden';
     $('hub-console-img').style.display = name === 'home' ? '' : 'none';
     select.classList.toggle('on', name === 'select');
-    ['bad', 'sig', 'lua', 'dvd'].forEach(function (r) {
+    ['bad', 'sig', 'lua', 'dvd', 'doom'].forEach(function (r) {
       $('hub-' + r).classList.toggle('on', r === name);
     });
-    edge.classList.toggle('on', name !== 'home');
+    edge.classList.toggle('on', name !== 'home' && name !== 'doom');
     window.__hubRoute = name;
     if (name === 'home') placeHome();
     if (name === 'select') placeSelect();
@@ -3188,6 +3214,24 @@
       }, 700, 450);
     };
   }
+  /* easter egg: ícone central abre a captcha como quinta rota;
+     iframe preguiçoso (só carrega no toque, sai do DOM ao voltar) */
+  $('hub-doom-btn').addEventListener('pointerdown', function (ev) {
+    ev.preventDefault();
+    if (busy || window.__hubRoute !== 'select') return;
+    busy = true;
+    var frame = $('hub-doom-frame');
+    if (!frame.getAttribute('src')) frame.setAttribute('src', 'doomsday/index.html');
+    fadeSwap(function () { show('doom'); }, 700, 450);
+  });
+  window.addEventListener('message', function (ev) {
+    if (ev.data !== 'doom-exit' || window.__hubRoute !== 'doom' || busy) return;
+    busy = true;
+    fadeSwap(function () {
+      show('select');
+      $('hub-doom-frame').removeAttribute('src');
+    }, 460, 400);
+  });
   $('hub-quad-bad').addEventListener('pointerdown', enterRoute('bad'));
   $('hub-quad-sig').addEventListener('pointerdown', enterRoute('sig'));
   $('hub-quad-lua').addEventListener('pointerdown', enterRoute('lua'));
